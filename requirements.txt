@@ -24,6 +24,7 @@ Pillow==10.0.0
 
 # --- AI API Libraries ---
 gigachat>=0.1.15
-google-generativeai>=0.3.2
+google-genai>=2.14.0
+google-generativeai>=0.3.2  # только для TestModels
 groq>=0.4.2
 openai>=1.6.1

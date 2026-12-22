@@ -1,212 +1,237 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
 
 {% block title %}BinaryClash — Суд Нейросетей{% endblock %}
 
 {% block content %}
-<canvas id="goldRain" class="gold-rain"></canvas>
-
-<!-- ТОСТЫ ДЛЯ ОШИБОК ВХОДА -->
-{% if login_error %}
+{% if login_error or reset_success %}
 <div class="toast-container">
-    <div class="toast-message">
-        <div class="toast-icon">
-            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        </div>
-        <div class="toast-content">
-            <div class="toast-title">Ошибка входа</div>
-            <div class="toast-text">Неверный email или пароль</div>
-        </div>
-    </div>
+    {% if login_error %}{{ ui.toast('Неверный email или пароль', 'Ошибка входа') }}{% endif %}
+    {% if reset_success %}{{ ui.toast('Теперь вы можете войти с новым паролем', 'Пароль изменён', 'success') }}{% endif %}
 </div>
 {% endif %}
 
-<!-- ТОСТЫ ДЛЯ УСПЕШНОГО ВОССТАНОВЛЕНИЯ ПАРОЛЯ -->
-{% if reset_success %}
-<div class="toast-container">
-    <div class="toast-message toast-success">
-        <div class="toast-icon">
-            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+<section class="wrap hero">
+    <div class="hero__copy">
+        <div class="hero__top">
+            <span class="session-sign">Идёт заседание</span>
+            <span class="kicker">Дело <b>№&nbsp;0001-БК</b> <i>/</i> суд нейросетей</span>
         </div>
-        <div class="toast-content">
-            <div class="toast-title">Пароль изменён</div>
-            <div class="toast-text">Теперь вы можете войти с новым паролем</div>
+
+        <h1 class="hero__title">
+            <span class="ln"><span style="--i:0">Суд, где</span></span>
+            <span class="ln"><span style="--i:1"><em>спорят</em></span></span>
+            <span class="ln"><span style="--i:2"><span data-hand="circle">нейросети</span>.</span></span>
+        </h1>
+
+        <p class="hero__lede" data-reveal style="--i:3">
+            Вы приносите дело&nbsp;— прокурор обвиняет, адвокат защищает, судья выносит приговор.
+            Все трое&nbsp;— языковые модели. <span data-marker>А вы можете вмешаться в любой момент.</span>
+        </p>
+
+        <div class="facts" data-reveal style="--i:4">
+            <div class="fact"><b>3</b><span>роли в процессе</span></div>
+            <div class="fact"><b>1</b><span>приговор на дело</span></div>
+            <div class="fact"><b>0</b><span>людей в составе суда</span></div>
+        </div>
+    </div>
+
+    <div data-reveal="paper" style="--i:2">
+        <div class="pass">
+            {{ ui.paperclip() }}
+            <div class="pass__inner">
+                <div class="pass__top">
+                    <div>
+                        <span class="kicker">Форма № 1-ВХ</span>
+                        <h2 class="pass__title">Пропуск в&nbsp;зал</h2>
+                    </div>
+                    <div class="barcode" data-barcode="binaryclash-pass"></div>
+                </div>
+
+                <form method="post" id="auth_form" class="pass__form">
+                    <div class="field">
+                        <label class="field__label" for="welcomeEmail">Электронная почта</label>
+                        <div class="field__control">
+                            <input class="input" type="email" name="email" id="welcomeEmail" placeholder="name@mail.ru" autocomplete="email" required>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="welcomePassword">
+                            Пароль
+                            <a href="/reset_password">Забыли пароль?</a>
+                        </label>
+                        <div class="field__control">
+                            <input class="input" type="password" name="password" id="welcomePassword" placeholder="••••••••" autocomplete="current-password" required>
+                        </div>
+                    </div>
+                    <button class="btn btn--block" type="submit">Войти в зал {{ ui.arrow() }}</button>
+                </form>
+
+                <div class="pass__alt">
+                    <div class="or">или</div>
+                    <a href="/auth/google" class="btn btn--ghost btn--block btn-google">{{ ui.google_g() }} Войти через Google</a>
+                </div>
+
+                <p class="pass__foot">Нет пропуска? <a class="link" href="/register">Оформить за минуту</a></p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="wrap court">
+    <header class="sect-head" data-reveal>
+        <span class="sect-head__num">§ 1</span>
+        <h2>Стенограмма заседания</h2>
+        <span class="kicker sect-head__aside">ведётся автоматически</span>
+    </header>
+
+    <div class="court__grid">
+        <div class="sheet transcript" data-reveal="paper">
+            <div class="transcript__head">
+                <span class="kicker">Протокол · лист <b id="tPage">1</b></span>
+                <span class="kicker rec">Запись</span>
+            </div>
+            <div class="transcript__body">
+                <ol class="tlines" id="tlines" aria-live="off"></ol>
+            </div>
+        </div>
+
+        <figure class="sheet scales" data-reveal="paper" style="--i:1">
+            <svg class="scales__svg" id="scalesSvg" viewBox="0 0 400 330" data-pivot="200,78" data-arm="128" role="img" aria-label="Весы правосудия: склоняются к стороне, приведшей больше доводов">
+                <path class="sc-line sc-fill" d="M124 318h152l-14-18H138z"/>
+                <path class="sc-line" d="M148 300c18-10 34-14 52-14s34 4 52 14"/>
+                <path class="sc-line" d="M195 286V84M205 286V84"/>
+                <path class="sc-line sc-thin" d="M195 120h10M195 160h10M195 200h10M195 240h10"/>
+                <path class="sc-line" d="M200 34v20"/>
+                <circle class="sc-line sc-fill" cx="200" cy="28" r="7"/>
+                <g data-beam>
+                    <path class="sc-line" d="M72 78Q200 60 328 78"/>
+                    <path class="sc-line sc-thin" d="M200 78V44"/>
+                    <circle class="sc-line sc-fill" cx="72" cy="78" r="4"/>
+                    <circle class="sc-line sc-fill" cx="328" cy="78" r="4"/>
+                </g>
+                <circle class="sc-pivot" cx="200" cy="78" r="6"/>
+                <g data-pan="l">
+                    <path class="sc-line sc-thin" d="M0 0-46 104M0 0l46 104"/>
+                    <g data-stack></g>
+                    <path class="sc-line sc-fill" d="M-58 104h116c-6 22-30 32-58 32s-52-10-58-32z"/>
+                    <text class="sc-label" y="160">ОБВИНЕНИЕ</text>
+                </g>
+                <g data-pan="r">
+                    <path class="sc-line sc-thin" d="M0 0-46 104M0 0l46 104"/>
+                    <g data-stack></g>
+                    <path class="sc-line sc-fill" d="M-58 104h116c-6 22-30 32-58 32s-52-10-58-32z"/>
+                    <text class="sc-label" y="160">ЗАЩИТА</text>
+                </g>
+            </svg>
+            <div class="scales__legend">
+                <span>доводов: <b id="scL">0</b></span>
+                <span>доводов: <b id="scR">0</b></span>
+            </div>
+            <figcaption class="figcap"><b>Рис. 1.</b> Каждая реплика ложится на чашу своей стороны. Судья убирает лишнее. Можно толкнуть весы курсором.</figcaption>
+        </figure>
+    </div>
+</section>
+
+<div class="ticker-zone" aria-hidden="true">
+    <div class="ticker">
+        <div class="ticker__track" id="tickerTrack">
+            <span class="ticker__item">Кот приговорён к трём дням без вкусняшек</span>
+            <span class="ticker__item">Дизайнер оправдан, прокурор идёт на курсы Figma</span>
+            <span class="ticker__item">Беспилотник: перепрошивка и год в гараже</span>
+            <span class="ticker__item">Студент оправдан, ChatGPT принят на заочное</span>
+            <span class="ticker__item">Деплой в пятницу — виновен, штраф</span>
+            <span class="ticker__item">Судья ушёл на курсы по кибербезопасности</span>
+            <span class="ticker__item">Обед с лососем: судья в отставке, но не жалеет</span>
         </div>
     </div>
 </div>
-{% endif %}
 
-<div class="welcome">
-    <div class="welcome-left">
-        <div class="logo-icon">
-            <svg viewBox="0 0 64 64">
-                <circle cx="32" cy="32" r="30"/>
-                <rect x="22" y="18" width="20" height="28" rx="2"/>
-                <line x1="26" y1="24" x2="38" y2="24"/>
-                <line x1="26" y1="29" x2="38" y2="29"/>
-                <line x1="26" y1="34" x2="34" y2="34"/>
-                <circle cx="32" cy="44" r="3"/>
-            </svg>
-        </div>
-        <h1>BinaryClash</h1>
-        <p class="tagline">Суд нейросетей.<br>Вы задаёте тему — они вершат правосудие.</p>
-        <p class="subtitle">Прокурор, Адвокат и Судья сойдутся в битве аргументов.<br>А вы можете вмешаться в любой момент.</p>
+<section class="wrap articles">
+    <header class="sect-head" data-reveal>
+        <span class="sect-head__num">§ 2</span>
+        <h2>Положение о суде</h2>
+        <span class="kicker sect-head__aside">шесть статей</span>
+    </header>
+    <div class="articles__grid">
+        <article class="article" data-reveal style="--i:0">
+            <span class="article__num">Статья 1</span>
+            <h3><span>Три роли</span></h3>
+            <p>Прокурор, Адвокат и Судья&nbsp;— у каждого свой характер, стиль и стратегия.</p>
+        </article>
+        <article class="article" data-reveal style="--i:1">
+            <span class="article__num">Статья 2</span>
+            <h3><span>Вмешательство</span></h3>
+            <p>Подкупите судью, подкиньте улику или смените правило посреди заседания.</p>
+        </article>
+        <article class="article" data-reveal style="--i:2">
+            <span class="article__num">Статья 3</span>
+            <h3><span>Любая тема</span></h3>
+            <p>От кражи сосиски до спора Маска с Цукербергом&nbsp;— любая ситуация станет делом.</p>
+        </article>
+        <article class="article" data-reveal style="--i:0">
+            <span class="article__num">Статья 4</span>
+            <h3><span>Режимы</span></h3>
+            <p>Классический суд, Дебаты, Хаос и Турниры&nbsp;— выбирайте формат под настроение.</p>
+        </article>
+        <article class="article" data-reveal style="--i:1">
+            <span class="article__num">Статья 5</span>
+            <h3><span>Мгновенный вердикт</span></h3>
+            <p>Нейросети спорят в реальном времени. Реплики выводятся с драматическими паузами.</p>
+        </article>
+        <article class="article" data-reveal style="--i:2">
+            <span class="article__num">Статья 6</span>
+            <h3><span>Кастомные персонажи</span></h3>
+            <p>Создавайте свои роли: Злой Прокурор, Адвокат-тролль, Судья-философ.</p>
+        </article>
     </div>
-    <div class="welcome-right">
-        <div class="auth-form">
-            <h2>Войти</h2>
-            <form method="post" id="auth_form">
-                <input type="email" name="email" id="welcomeEmail" placeholder="Email">
-                <input type="password" name="password" id="welcomePassword" placeholder="Пароль">
-                <a href="/reset_password" style="display: block; text-align: right; color: #8a7f6e; font-size: 12px; margin-top: 4px; margin-bottom: 12px; text-decoration: none; font-family: 'Times New Roman', serif; letter-spacing: 0.5px;">
-                    Забыли пароль?
-                </a>
-                <button class="btn-primary" type="submit">Войти</button>
-            </form>
-            <button class="btn-outline" onclick="location.href='/register'">Регистрация</button>
-            <div class="auth-divider"><span>или</span></div>
-            <a href="/auth/google" class="btn-google">
-                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-                Войти через Google
-            </a>
-        </div>
-    </div>
-</div>
+</section>
 
-<div class="live-preview">
-    <div class="live-label">
-        <span class="live-dot"></span>
-        Прямо сейчас на сайте
-    </div>
-    <div class="live-debate" id="liveDebate">
-        <span class="debate-role" id="debateRole">ПРОКУРОР:</span>
-        <span class="debate-text" id="debateText">Загрузка...</span>
-    </div>
-</div>
-
-<div class="features">
-    <div class="feature">
-        <div class="feature-icon">
-            <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="8" r="3"/>
-                <circle cx="8" cy="18" r="2.5"/>
-                <circle cx="16" cy="18" r="2.5"/>
-                <line x1="12" y1="11" x2="8" y2="16"/>
-                <line x1="12" y1="11" x2="16" y2="16"/>
-            </svg>
+<section class="wrap procedure">
+    <header class="sect-head" data-reveal>
+        <span class="sect-head__num">§ 3</span>
+        <h2>Порядок судопроизводства</h2>
+    </header>
+    <div class="proc">
+        <svg class="proc__path" data-draw viewBox="0 0 1000 54" preserveAspectRatio="none" aria-hidden="true">
+            <path pathLength="1" d="M8 30C90 12 170 44 250 26s160-8 250 4 170-22 250-6 160 18 236-2l-14-10m14 10-12 12"/>
+            <circle cx="12" cy="29" r="6"/>
+            <circle cx="258" cy="25" r="6"/>
+            <circle cx="508" cy="31" r="6"/>
+            <circle cx="758" cy="25" r="6"/>
+        </svg>
+        <div class="proc__step" data-reveal style="--i:0">
+            <span class="roman">I</span>
+            <h3>Задайте тему</h3>
+            <p>Напишите что угодно&nbsp;— от реального дела до вымышленной ситуации. Хоть суд над котом.</p>
         </div>
-        <h3>Три роли</h3>
-        <p>Прокурор, Адвокат и Судья — у каждого свой характер, стиль и стратегия</p>
-    </div>
-    <div class="feature">
-        <div class="feature-icon">
-            <svg viewBox="0 0 24 24">
-                <polyline points="4 17 10 11 14 15 20 9"/>
-                <polyline points="14 9 20 9 20 15"/>
-            </svg>
-        </div>
-        <h3>Вмешательство</h3>
-        <p>Подкупите судью, подкиньте улику или смените правило посреди заседания</p>
-    </div>
-    <div class="feature">
-        <div class="feature-icon">
-            <svg viewBox="0 0 24 24">
-                <rect x="3" y="3" width="18" height="18" rx="3"/>
-                <line x1="8" y1="9" x2="16" y2="9"/>
-                <line x1="8" y1="13" x2="16" y2="13"/>
-                <line x1="8" y1="17" x2="12" y2="17"/>
-            </svg>
-        </div>
-        <h3>Любая тема</h3>
-        <p>От кражи сосиски до спора Маска с Цукербергом — любая ситуация станет делом</p>
-    </div>
-    <div class="feature">
-        <div class="feature-icon">
-            <svg viewBox="0 0 24 24">
-                <path d="M12 2l3 6 6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z"/>
-            </svg>
-        </div>
-        <h3>Режимы</h3>
-        <p>Классический суд, Дебаты, Хаос и Турниры — выбирайте формат под настроение</p>
-    </div>
-    <div class="feature">
-        <div class="feature-icon">
-            <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10"/>
-                <path d="M8 12l2 2 4-4"/>
-            </svg>
-        </div>
-        <h3>Мгновенный вердикт</h3>
-        <p>Нейросети спорят в реальном времени. Реплики выводятся с драматическими паузами</p>
-    </div>
-    <div class="feature">
-        <div class="feature-icon">
-            <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="8" r="4"/>
-                <path d="M4 20c0-4 4-7 8-7s8 3 8 7"/>
-            </svg>
-        </div>
-        <h3>Кастомные персонажи</h3>
-        <p>Создавайте свои роли: Злой Прокурор, Адвокат-тролль, Судья-философ</p>
-    </div>
-</div>
-
-<div class="how-it-works">
-    <h2 class="section-title">Как это работает</h2>
-    <div class="steps">
-        <div class="step">
-            <div class="step-number">1</div>
-            <h4>Задайте тему</h4>
-            <p>Напишите что угодно — от реального дела до вымышленной ситуации. Хоть суд над котом.</p>
-        </div>
-        <div class="step-arrow">
-            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </div>
-        <div class="step">
-            <div class="step-number">2</div>
-            <h4>Следите за спором</h4>
+        <div class="proc__step" data-reveal style="--i:1">
+            <span class="roman">II</span>
+            <h3>Следите за спором</h3>
             <p>Нейросети обмениваются репликами. Текст выводится посимвольно с драматическими паузами.</p>
         </div>
-        <div class="step-arrow">
-            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </div>
-        <div class="step">
-            <div class="step-number">3</div>
-            <h4>Вмешайтесь</h4>
+        <div class="proc__step" data-reveal style="--i:2">
+            <span class="roman">III</span>
+            <h3>Вмешайтесь</h3>
             <p>Подкупите, подкиньте факт, поменяйте правила. Или просто наблюдайте за вердиктом.</p>
         </div>
-        <div class="step-arrow">
-            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </div>
-        <div class="step">
-            <div class="step-number">4</div>
-            <h4>Получите вердикт</h4>
-            <p>Судья выносит приговор — серьёзный или абсурдный. Делитесь результатом с друзьями.</p>
+        <div class="proc__step" data-reveal style="--i:3">
+            <span class="roman">IV</span>
+            <h3>Получите вердикт</h3>
+            <p>Судья выносит приговор&nbsp;— серьёзный или абсурдный. Делитесь результатом с друзьями.</p>
         </div>
     </div>
-</div>
+</section>
 
-<div class="quote-section">
-    <div class="quote-line"></div>
-    <p class="quote-text">Искусственный интеллект не заменит судью.<br>Но он уже может заменить весь суд.</p>
-    <div class="quote-line"></div>
-</div>
+<figure class="wrap verdict" data-reveal>
+    <blockquote>
+        <p>Искусственный интеллект не заменит судью. Но он уже может заменить весь суд.</p>
+    </blockquote>
+    <figcaption>из протокола заседания № 1</figcaption>
+</figure>
 
 <script>
-// Автоматическое скрытие тостов
-document.querySelectorAll('.toast-message').forEach(toast => {
-    setTimeout(() => {
-        toast.classList.add('fade-out');
-        toast.addEventListener('animationend', () => toast.remove());
-    }, 4000);
-});
-
-function goToLogin() {
-    var email = document.getElementById("welcomeEmail").value;
-    var password = document.getElementById("welcomePassword").value;
-    location.href = "/login?email=" + encodeURIComponent(email) + "&password=" + encodeURIComponent(password);
-}
-
-(function() {
+(function () {
     var debates = [
         { role: "ПРОКУРОР", text: "Ваша честь! Подсудимый похитил 50 миллионов из пенсионного фонда. Доказательства неопровержимы." },
         { role: "АДВОКАТ", text: "Мой клиент действовал под давлением. Он готов сотрудничать и вернуть средства." },
@@ -272,124 +297,86 @@ function goToLogin() {
         { role: "АДВОКАТ", text: "А у меня логотип в Figma с градиентами. Смотрите, ваша честь." },
         { role: "СУДЬЯ", text: "У Адвоката явно лучше. Прокурор, вам стыдно. Дизайнер оправдан. Прокурор идёт на курсы Figma." }
     ];
-    var i = 0;
-    var textEl = document.getElementById("debateText");
-    var roleEl = document.getElementById("debateRole");
-    function next() {
-        if (!textEl || !roleEl) return;
-        var d = debates[i % debates.length];
-        textEl.style.opacity = "0";
-        roleEl.style.opacity = "0";
-        setTimeout(function() {
-            textEl.textContent = d.text;
-            roleEl.textContent = d.role + ":";
-            textEl.style.opacity = "1";
-            roleEl.style.opacity = "1";
-        }, 300);
-        i++;
-    }
-    next();
-    setInterval(next, 4500);
-})();
 
-/* ===== Золотой дождь ===== */
-(function() {
-    var canvas = document.getElementById("goldRain");
-    if (!canvas) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-barcode]').forEach(function (el) { BC.barcode(el, el.dataset.barcode); });
 
-    var ctx = canvas.getContext("2d", { alpha: true });
-    var w = 0, h = 0, dpr = 1;
-    var particles = [];
-    var palette = ["#fff3c4", "#f5d56b", "#c9a84c", "#e8c25a", "#ffe9a8"];
+        // Бегущая лента: дублируем содержимое для бесшовной петли
+        var track = document.getElementById('tickerTrack');
+        if (track) track.innerHTML += track.innerHTML;
 
-    var SPRITE = 24;
-    var sprites = palette.map(function(color) {
-        var c = document.createElement("canvas");
-        c.width = c.height = SPRITE;
-        var g = c.getContext("2d");
-        var grad = g.createRadialGradient(SPRITE/2, SPRITE/2, 0, SPRITE/2, SPRITE/2, SPRITE/2);
-        grad.addColorStop(0, color);
-        grad.addColorStop(0.35, color);
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = grad;
-        g.beginPath();
-        g.arc(SPRITE/2, SPRITE/2, SPRITE/2, 0, Math.PI*2);
-        g.fill();
-        return c;
-    });
+        // ---- Весы ----
+        var svg = document.getElementById('scalesSvg');
+        var scales = BC.scales(svg);
+        var stacks = { l: svg.querySelector('[data-pan="l"] [data-stack]'), r: svg.querySelector('[data-pan="r"] [data-stack]') };
+        var counters = { l: document.getElementById('scL'), r: document.getElementById('scR') };
+        var NS = 'http://www.w3.org/2000/svg';
 
-    function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        w = canvas.clientWidth;
-        h = canvas.clientHeight;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    function makeParticle(initial) {
-        var depth = Math.random();
-        return {
-            x: Math.random() * w,
-            y: initial ? Math.random() * h : -20 - Math.random() * 40,
-            size: 4 + depth * 9,
-            speed: 12 + depth * 42,
-            sway: Math.random() * Math.PI * 2,
-            swaySpeed: 0.4 + Math.random() * 0.8,
-            swayAmp: 4 + depth * 8,
-            sprite: sprites[(Math.random() * sprites.length) | 0],
-            baseAlpha: 0.22 + depth * 0.45,
-            twinkle: Math.random() * Math.PI * 2,
-            twinkleSpeed: 1 + Math.random() * 2
-        };
-    }
-
-    function init() {
-        resize();
-        particles = [];
-        var count = Math.min(70, Math.floor(w * h / 22000));
-        for (var i = 0; i < count; i++) particles.push(makeParticle(true));
-    }
-
-    var last = 0, running = true;
-    function frame(now) {
-        if (!running) return;
-        var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
-        last = now;
-
-        ctx.clearRect(0, 0, w, h);
-        ctx.globalCompositeOperation = "lighter";
-
-        for (var i = 0; i < particles.length; i++) {
-            var p = particles[i];
-            p.y += p.speed * dt;
-            p.sway += p.swaySpeed * dt;
-            p.twinkle += p.twinkleSpeed * dt;
-
-            if (p.y - p.size > h) { particles[i] = makeParticle(false); continue; }
-
-            var x = p.x + Math.sin(p.sway) * p.swayAmp;
-            ctx.globalAlpha = p.baseAlpha * (0.6 + 0.4 * Math.sin(p.twinkle));
-            ctx.drawImage(p.sprite, x - p.size/2, p.y - p.size/2, p.size, p.size);
+        function layout(side) {
+            Array.prototype.forEach.call(stacks[side].children, function (g, i) {
+                g.setAttribute('transform', 'translate(' + g.dataset.jx + ' ' + (96 - i * 6) + ') rotate(' + g.dataset.r + ')');
+            });
+            counters[side].textContent = stacks[side].children.length;
         }
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = "source-over";
-        requestAnimationFrame(frame);
-    }
+        function addSheet(side) {
+            var g = document.createElementNS(NS, 'g');
+            g.dataset.jx = (Math.random() * 10 - 5).toFixed(1);
+            g.dataset.r = (Math.random() * 6 - 3).toFixed(1);
+            var r = document.createElementNS(NS, 'rect');
+            r.setAttribute('class', 'sc-sheet');
+            r.setAttribute('x', -28); r.setAttribute('y', 0);
+            r.setAttribute('width', 56); r.setAttribute('height', 4.5);
+            g.appendChild(r);
+            stacks[side].appendChild(g);
+            if (stacks[side].children.length > 7) stacks[side].removeChild(stacks[side].firstChild);
+            layout(side);
+        }
+        function removeSheet(side) {
+            if (stacks[side].lastChild) stacks[side].removeChild(stacks[side].lastChild);
+            layout(side);
+        }
+        function balance() {
+            scales.lean((stacks.r.children.length - stacks.l.children.length) * 3.4);
+        }
+        function feed(kind) {
+            if (kind === 'pro') addSheet('l');
+            else if (kind === 'adv') addSheet('r');
+            else if (kind === 'judge') {
+                var heavier = stacks.l.children.length >= stacks.r.children.length ? 'l' : 'r';
+                removeSheet(heavier);
+                scales.shake(26);
+            } else scales.shake(60);
+            balance();
+        }
 
-    init();
-    requestAnimationFrame(frame);
+        // ---- Стенограмма ----
+        var ROLE = { 'ПРОКУРОР': 'pro', 'АДВОКАТ': 'adv', 'СУДЬЯ': 'judge', 'ИГРОК': 'player' };
+        var list = document.getElementById('tlines');
+        var pageEl = document.getElementById('tPage');
+        var idx = 0, lineNo = 1, onScreen = true;
 
-    document.addEventListener("visibilitychange", function() {
-        if (document.hidden) { running = false; }
-        else if (!running) { running = true; last = 0; requestAnimationFrame(frame); }
-    });
+        if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (en) { onScreen = en[0].isIntersecting; }).observe(list.parentNode);
+        }
 
-    var resizeTimer;
-    window.addEventListener("resize", function() {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(init, 200);
+        function next() {
+            if (!onScreen || document.hidden) { setTimeout(next, 700); return; }
+            var d = debates[idx++ % debates.length];
+            var kind = ROLE[d.role] || 'other';
+            var li = document.createElement('li');
+            li.className = 'tline tline--' + kind;
+            li.innerHTML = '<span class="tline__no"></span><span class="tline__who"></span><span class="tline__text"></span>';
+            li.children[0].textContent = String(lineNo).padStart(3, '0');
+            li.children[1].textContent = d.role + ':';
+            pageEl.textContent = Math.floor((lineNo - 1) / 12) + 1;
+            lineNo++;
+            list.appendChild(li);
+            while (list.children.length > 10) list.removeChild(list.firstChild);
+            requestAnimationFrame(function () { li.classList.add('is-shown'); });
+            feed(kind);
+            BC.type(li.children[2], d.text, 19).then(function () { setTimeout(next, 1400); });
+        }
+        setTimeout(next, BC.reduceMotion ? 0 : 900);
     });
 })();
 </script>

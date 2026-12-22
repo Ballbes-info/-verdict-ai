@@ -1,194 +1,238 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
+
 {% block title %}Тема суда — BinaryClash{% endblock %}
 
 {% block content %}
+{# При отклонённой теме форма возвращается заполненной, чтобы не терять текст #}
+{% set f = form if form else {} %}
+{% set evidence_list = form.getlist('evidence[]') if form else [] %}
+{% set witness_list = form.getlist('witnesses[]') if form else [] %}
 
-<div class="st-page">
-    <div class="st-hero">
-        <div class="st-hero-badge">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-            Последний шаг
-        </div>
-        <h1 class="st-title">Введите тему суда</h1>
-        <p class="st-subtitle" id="stSubtitle">Опишите ситуацию, которую будут разбирать ИИ-агенты</p>
-    </div>
-
-    <form method="post" class="st-form" id="topicForm">
-
-        <!-- Скрытое поле с версией промпта -->
+<section class="wrap page">
+    <form method="post" class="sheet sheet--stack claim" id="topicForm" data-reveal="paper">
         <input type="hidden" name="prompt_version" id="promptVersionHidden" value="{{ prompt_version or 'MEDIUM' }}">
 
-        <div class="st-section">
-            <h2 class="st-section-title">📝 Детали дела</h2>
-            <p class="st-section-desc" id="formDesc">Заполните поля в зависимости от выбранной версии промпта</p>
+        <div class="claim__to">
+            В суд нейросетей <b>BinaryClash</b><br>
+            от истца: <b>{{ current_user.user_name if current_user else '—' }}</b>
+        </div>
 
-            <!-- ====== БАЗОВЫЕ ПОЛЯ (для всех версий) ====== -->
+        <h1 class="claim__title">Исковое заявление</h1>
+        <p class="claim__sub" id="stSubtitle">Опишите ситуацию, которую будут разбирать ИИ-агенты</p>
+        <p class="claim__form">Форма <b>{{ prompt_version or 'MEDIUM' }}</b> · <span id="formDesc">заполните поля по выбранной версии протокола</span></p>
 
-            <!-- Тема (обязательно для всех) -->
-            <div class="st-field">
-                <label class="st-label" for="topic">Тема дела <span class="st-required">*</span></label>
-                <div style="display: flex; gap: 10px;">
-                    <input type="text" name="topic" id="topic" class="st-input"
-                           placeholder="Например: Кража сосиски" required style="flex: 1;">
-                    <button type="button" class="st-generate-btn" onclick="generateTopic()">
-                        🎲 Сгенерировать
-                    </button>
+        {% if topic_error %}
+        <div class="rejected" role="alert">
+            <span class="stamp" data-stamp="loud" style="--rot:6deg">Отклонено</span>
+            <div class="rejected__head">Тема не принята — суд не начат</div>
+            <div class="rejected__body">{{ topic_error }}</div>
+            <div class="rejected__hint">Измените формулировку и подайте иск снова.</div>
+        </div>
+        {% endif %}
+
+        <!-- Тема (обязательно для всех версий) -->
+        <div class="field">
+            <label class="field__label" for="topic">Предмет иска <span class="req">*</span></label>
+            <div class="topic-row">
+                <div class="field__control">
+                    <input type="text" name="topic" id="topic" class="input"
+                           value="{{ f.get('topic', '') }}"
+                           placeholder="Например: Кража сосиски" required>
                 </div>
-                <span class="st-hint">Краткое название дела</span>
+                <button type="button" class="dice-btn" id="diceBtn" onclick="generateTopic()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect class="die-face" x="3" y="3" width="18" height="18" rx="4"/>
+                        <circle class="die-dot" cx="8" cy="8" r="1.6"/>
+                        <circle class="die-dot" cx="16" cy="8" r="1.6"/>
+                        <circle class="die-dot" cx="12" cy="12" r="1.6"/>
+                        <circle class="die-dot" cx="8" cy="16" r="1.6"/>
+                        <circle class="die-dot" cx="16" cy="16" r="1.6"/>
+                    </svg>
+                    <span id="diceLabel">Случайное дело</span>
+                </button>
             </div>
+            <span class="hint">Краткое название дела</span>
+        </div>
 
-            <!-- ====== FULL ====== -->
-            <div class="st-full-fields" id="fullFields">
-                <div class="st-divider"></div>
+        <!-- ====== FULL ====== -->
+        <fieldset class="claim__group" id="fullFields" hidden disabled>
+            <hr class="claim__divider">
 
-                <div class="st-field">
-                    <label class="st-label" for="fullDescription">Описание дела <span class="st-required">*</span></label>
-                    <textarea name="full_description" id="fullDescription" class="st-textarea"
+            <div class="field">
+                <label class="field__label" for="fullDescription">Обстоятельства дела <span class="req">*</span></label>
+                <div class="field__control">
+                    <textarea name="full_description" id="fullDescription" class="textarea"
                               placeholder="Подробно опишите ситуацию. Укажите все обстоятельства, которые могут иметь значение."
-                              maxlength="1000"></textarea>
-                    <span class="st-hint" id="fullCharCount">0 / 1000 символов</span>
+                              maxlength="1000">{{ f.get('full_description', '') }}</textarea>
                 </div>
+                <span class="hint" id="fullCharCount">0 / 1000 символов</span>
+            </div>
 
-                <div class="st-field">
-                    <label class="st-label" for="defendant">Обвиняемый <span class="st-required">*</span></label>
-                    <input type="text" name="defendant" id="defendant" class="st-input"
+            <div class="field">
+                <label class="field__label" for="defendant">Обвиняемый <span class="req">*</span></label>
+                <div class="field__control">
+                    <input type="text" name="defendant" id="defendant" class="input"
+                           value="{{ f.get('defendant', '') }}"
                            placeholder="Кто совершил преступление?" required>
-                    <span class="st-hint">Имя или описание подсудимого</span>
                 </div>
+                <span class="hint">Имя или описание подсудимого</span>
+            </div>
 
-                <div class="st-field">
-                    <label class="st-label" for="crime">Преступление <span class="st-required">*</span></label>
-                    <input type="text" name="crime" id="crime" class="st-input"
+            <div class="field">
+                <label class="field__label" for="crime">Преступление <span class="req">*</span></label>
+                <div class="field__control">
+                    <input type="text" name="crime" id="crime" class="input"
+                           value="{{ f.get('crime', '') }}"
                            placeholder="В чём обвиняется подсудимый?" required>
-                    <span class="st-hint">Краткое описание преступления</span>
                 </div>
-
-                <div class="st-field">
-                    <label class="st-label">Улики <span class="st-required">*</span></label>
-                    <div class="st-evidence-list" id="evidenceList">
-                        <div class="st-evidence-item">
-                            <input type="text" name="evidence[]" class="st-input st-evidence-input"
-                                   placeholder="Например: Видео с камеры наблюдения" required>
-                            <button type="button" class="st-remove-evidence" onclick="removeEvidence(this)">✕</button>
-                        </div>
-                    </div>
-                    <button type="button" class="st-add-btn" onclick="addEvidence()">+ Добавить улику</button>
-                    <span class="st-hint">Добавьте все улики по делу (минимум 1)</span>
-                </div>
-
-                <div class="st-field">
-                    <label class="st-label">Свидетели <span class="st-required">*</span></label>
-                    <div class="st-witness-list" id="witnessList">
-                        <div class="st-witness-item">
-                            <input type="text" name="witnesses[]" class="st-input st-witness-input"
-                                   placeholder="Например: Соседка" required>
-                            <button type="button" class="st-remove-witness" onclick="removeWitness(this)">✕</button>
-                        </div>
-                    </div>
-                    <button type="button" class="st-add-btn" onclick="addWitness()">+ Добавить свидетеля</button>
-                    <span class="st-hint">Добавьте всех свидетелей по делу (минимум 1)</span>
-                </div>
-
-                <div class="st-field">
-                    <label class="st-label" for="circumstances">Дополнительные обстоятельства</label>
-                    <textarea name="circumstances" id="circumstances" class="st-textarea"
-                              placeholder="Любые важные детали: отношения между участниками, предыстория, мотивы..."
-                              maxlength="300"></textarea>
-                    <span class="st-hint" id="circumstancesCharCount">0 / 300 символов</span>
-                </div>
+                <span class="hint">Краткое описание преступления</span>
             </div>
 
-            <!-- ====== MEDIUM ====== -->
-            <div class="st-medium-fields" id="mediumFields">
-                <div class="st-divider"></div>
+            <div class="field">
+                <span class="field__label">Улики <span class="req">*</span></span>
+                <div class="exhibits" id="evidenceList">
+                    {% for item in evidence_list or [''] %}
+                    <div class="exhibit">
+                        <div class="field__control">
+                            <input type="text" name="evidence[]" class="input ev-input" value="{{ item }}"
+                                   placeholder="Например: Видео с камеры наблюдения" required aria-label="Улика">
+                        </div>
+                        <button type="button" class="remove-btn" onclick="removeEvidence(this)" aria-label="Убрать улику">&times;</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="btn-text add-btn" onclick="addEvidence()">+ Приложить улику</button>
+                <span class="hint">Добавьте все улики по делу (минимум 1)</span>
+            </div>
 
-                <div class="st-field">
-                    <label class="st-label" for="mediumDescription">Описание ситуации <span class="st-required">*</span></label>
-                    <textarea name="medium_description" id="mediumDescription" class="st-textarea"
+            <div class="field">
+                <span class="field__label">Свидетели <span class="req">*</span></span>
+                <div class="exhibits exhibits--witness" id="witnessList">
+                    {% for item in witness_list or [''] %}
+                    <div class="exhibit">
+                        <div class="field__control">
+                            <input type="text" name="witnesses[]" class="input wt-input" value="{{ item }}"
+                                   placeholder="Например: Соседка" required aria-label="Свидетель">
+                        </div>
+                        <button type="button" class="remove-btn" onclick="removeWitness(this)" aria-label="Убрать свидетеля">&times;</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="btn-text add-btn" onclick="addWitness()">+ Вызвать свидетеля</button>
+                <span class="hint">Добавьте всех свидетелей по делу (минимум 1)</span>
+            </div>
+
+            <div class="field">
+                <label class="field__label" for="circumstances">Дополнительные обстоятельства</label>
+                <div class="field__control">
+                    <textarea name="circumstances" id="circumstances" class="textarea textarea--short"
+                              placeholder="Отношения между участниками, предыстория, мотивы…"
+                              maxlength="300">{{ f.get('circumstances', '') }}</textarea>
+                </div>
+                <span class="hint" id="circumstancesCharCount">0 / 300 символов</span>
+            </div>
+        </fieldset>
+
+        <!-- ====== MEDIUM ====== -->
+        <fieldset class="claim__group" id="mediumFields" hidden disabled>
+            <hr class="claim__divider">
+
+            <div class="field">
+                <label class="field__label" for="mediumDescription">Описание ситуации <span class="req">*</span></label>
+                <div class="field__control">
+                    <textarea name="medium_description" id="mediumDescription" class="textarea"
                               placeholder="Опишите ситуацию подробно. Укажите обстоятельства, участников и суть спора."
-                              maxlength="500"></textarea>
-                    <span class="st-hint" id="mediumCharCount">0 / 500 символов</span>
+                              maxlength="500">{{ f.get('medium_description', '') }}</textarea>
                 </div>
+                <span class="hint" id="mediumCharCount">0 / 500 символов</span>
+            </div>
 
-                <div class="st-field">
-                    <label class="st-label" for="mediumContext">Дополнительный контекст</label>
-                    <input type="text" name="medium_context" id="mediumContext" class="st-input"
+            <div class="field">
+                <label class="field__label" for="mediumContext">Дополнительный контекст</label>
+                <div class="field__control">
+                    <input type="text" name="medium_context" id="mediumContext" class="input"
+                           value="{{ f.get('medium_context', '') }}"
                            placeholder="Любые уточняющие детали (необязательно)">
-                    <span class="st-hint">Краткие дополнения к описанию</span>
                 </div>
+                <span class="hint">Краткие дополнения к описанию</span>
             </div>
+        </fieldset>
 
-            <!-- ====== COMPACT ====== -->
-            <div class="st-compact-fields" id="compactFields">
-                <div class="st-divider"></div>
+        <!-- ====== COMPACT ====== -->
+        <fieldset class="claim__group" id="compactFields" hidden disabled>
+            <hr class="claim__divider">
 
-                <div class="st-field">
-                    <label class="st-label" for="compactDescription">Краткое описание <span class="st-required">*</span></label>
-                    <textarea name="compact_description" id="compactDescription" class="st-textarea st-compact-textarea"
+            <div class="field">
+                <label class="field__label" for="compactDescription">Суть дела <span class="req">*</span></label>
+                <div class="field__control">
+                    <textarea name="compact_description" id="compactDescription" class="textarea textarea--short"
                               placeholder="Кратко опишите суть дела. Максимум 100 символов."
-                              maxlength="100"></textarea>
-                    <span class="st-hint" id="compactCharCount">0 / 100 символов</span>
+                              maxlength="100">{{ f.get('compact_description', '') }}</textarea>
                 </div>
-
-                <div class="st-field">
-                    <label class="st-label" for="compactTags">Теги (необязательно)</label>
-                    <input type="text" name="compact_tags" id="compactTags" class="st-input"
-                           placeholder="Кража, сосиска, кот">
-                    <span class="st-hint">Ключевые слова через запятую</span>
-                </div>
+                <span class="hint" id="compactCharCount">0 / 100 символов</span>
             </div>
 
+            <div class="field">
+                <label class="field__label" for="compactTags">Теги (необязательно)</label>
+                <div class="field__control">
+                    <input type="text" name="compact_tags" id="compactTags" class="input"
+                           value="{{ f.get('compact_tags', '') }}"
+                           placeholder="Кража, сосиска, кот">
+                </div>
+                <span class="hint">Ключевые слова через запятую</span>
+            </div>
+        </fieldset>
+
+        <div class="claim__sign">
+            <span>Подпись истца: <b>{{ current_user.user_name if current_user else '—' }}</b></span>
+            <span>Дата: <b id="claimDate"></b></span>
         </div>
 
-        <div class="st-actions">
-            <a href="/classic_court/select_prompt_version" class="st-back">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-                Назад
-            </a>
-            <button type="submit" class="st-start" id="submitBtn">
-                Начать суд
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </button>
+        <div class="form-actions">
+            <a href="/classic_court/select_prompt_version" class="btn-text">{{ ui.arrow_back() }} Назад</a>
+            <button type="submit" class="btn" id="submitBtn"><span id="submitLabel">Подать иск</span> {{ ui.arrow() }}</button>
         </div>
+
+        <span class="stamp claim__pending" aria-hidden="true">На рассмотрении</span>
     </form>
-</div>
+</section>
 
 <script>
-    // ====== ПОЛУЧАЕМ ВЕРСИЮ ПРОМПТА ======
+    // ====== ВЕРСИЯ ПРОМПТА И НУЖНЫЕ ПОЛЯ ======
     const promptVersion = document.getElementById('promptVersionHidden').value || 'MEDIUM';
-
-    // ====== ПОКАЗЫВАЕМ НУЖНЫЕ ПОЛЯ ======
-    const fullFields = document.getElementById('fullFields');
-    const mediumFields = document.getElementById('mediumFields');
-    const compactFields = document.getElementById('compactFields');
     const subtitle = document.getElementById('stSubtitle');
     const formDesc = document.getElementById('formDesc');
+    const groups = {
+        FULL: document.getElementById('fullFields'),
+        MEDIUM: document.getElementById('mediumFields'),
+        COMPACT: document.getElementById('compactFields')
+    };
+    const activeVersion = groups[promptVersion] ? promptVersion : 'COMPACT';
 
-    fullFields.style.display = 'none';
-    mediumFields.style.display = 'none';
-    compactFields.style.display = 'none';
+    // Неактивные группы отключены, иначе их обязательные поля блокируют отправку
+    Object.keys(groups).forEach(function (key) {
+        const on = key === activeVersion;
+        groups[key].hidden = !on;
+        groups[key].disabled = !on;
+    });
 
-    if (promptVersion === 'FULL') {
-        fullFields.style.display = 'block';
+    if (activeVersion === 'FULL') {
         subtitle.textContent = 'Заполните все детали дела для полноценного судебного разбирательства';
-        formDesc.textContent = 'FULL — максимальная детализация: укажите обвиняемого, преступление, улики и свидетелей';
+        formDesc.textContent = 'максимальная детализация: обвиняемый, преступление, улики и свидетели';
         document.getElementById('fullDescription').required = true;
-        document.getElementById('defendant').required = true;
-        document.getElementById('crime').required = true;
         document.getElementById('topic').placeholder = 'Например: Дело о краже сосиски';
-    } else if (promptVersion === 'MEDIUM') {
-        mediumFields.style.display = 'block';
+    } else if (activeVersion === 'MEDIUM') {
         subtitle.textContent = 'Опишите ситуацию подробно — чем больше деталей, тем интереснее будет суд';
-        formDesc.textContent = 'MEDIUM — оптимальный баланс: подробное описание ситуации до 500 символов';
+        formDesc.textContent = 'оптимальный баланс: подробное описание ситуации до 500 символов';
         document.getElementById('mediumDescription').required = true;
-        document.getElementById('topic').placeholder = 'Например: Кража сосиски';
-    } else { // COMPACT
-        compactFields.style.display = 'block';
+    } else {
         subtitle.textContent = 'Кратко опишите суть дела для быстрого суда';
-        formDesc.textContent = 'COMPACT — быстро и дёшево: краткое описание до 100 символов';
+        formDesc.textContent = 'быстро и дёшево: краткое описание до 100 символов';
         document.getElementById('compactDescription').required = true;
-        document.getElementById('topic').placeholder = 'Например: Кража сосиски';
     }
+
+    document.getElementById('claimDate').textContent = new Date().toLocaleDateString('ru-RU');
 
     // ====== СЧЁТЧИКИ СИМВОЛОВ ======
     function setupCharCounter(textareaId, counterId, max) {
@@ -198,15 +242,9 @@
 
         textarea.addEventListener('input', function() {
             const count = this.value.length;
-            counter.textContent = count + ' / ' + max + ' символов';
-            if (count >= max) {
-                counter.style.color = '#ff6b6b';
-                counter.textContent = count + ' / ' + max + ' символов (лимит превышен!)';
-            } else if (count > max * 0.8) {
-                counter.style.color = '#f0d080';
-            } else {
-                counter.style.color = '#6b5a3a';
-            }
+            counter.textContent = count + ' / ' + max + ' символов' + (count >= max ? ' — лимит' : '');
+            counter.classList.toggle('is-over', count >= max);
+            counter.classList.toggle('is-warn', count > max * 0.8 && count < max);
         });
     }
 
@@ -215,16 +253,35 @@
     setupCharCounter('compactDescription', 'compactCharCount', 100);
     setupCharCounter('circumstances', 'circumstancesCharCount', 300);
 
-    // ====== УЛИКИ ======
-    function addEvidence() {
-        const list = document.getElementById('evidenceList');
+    // ====== УЛИКИ И СВИДЕТЕЛИ ======
+    function makeExhibit(name, inputCls, label, placeholder, onRemove, value) {
         const item = document.createElement('div');
-        item.className = 'st-evidence-item';
-        item.innerHTML = `
-            <input type="text" name="evidence[]" class="st-input st-evidence-input" placeholder="Например: Видео с камеры наблюдения" required>
-            <button type="button" class="st-remove-evidence" onclick="removeEvidence(this)">✕</button>
-        `;
-        list.appendChild(item);
+        item.className = 'exhibit';
+        const control = document.createElement('div');
+        control.className = 'field__control';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.name = name;
+        input.className = 'input ' + inputCls;
+        input.placeholder = placeholder;
+        input.required = true;
+        input.value = value || '';
+        input.setAttribute('aria-label', label);
+        control.appendChild(input);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'remove-btn';
+        btn.innerHTML = '&times;';
+        btn.setAttribute('aria-label', 'Убрать');
+        btn.addEventListener('click', function () { onRemove(btn); });
+        item.appendChild(control);
+        item.appendChild(btn);
+        return item;
+    }
+
+    function addEvidence(value) {
+        const list = document.getElementById('evidenceList');
+        list.appendChild(makeExhibit('evidence[]', 'ev-input', 'Улика', '', removeEvidence, value));
         updateEvidencePlaceholders();
     }
 
@@ -237,7 +294,6 @@
     }
 
     function updateEvidencePlaceholders() {
-        const inputs = document.querySelectorAll('.st-evidence-input');
         const placeholders = [
             'Например: Видео с камеры наблюдения',
             'Например: Отпечатки пальцев',
@@ -245,21 +301,14 @@
             'Например: Документы',
             'Например: Фото с места преступления'
         ];
-        inputs.forEach((input, index) => {
+        document.querySelectorAll('.ev-input').forEach((input, index) => {
             input.placeholder = placeholders[index % placeholders.length];
         });
     }
 
-    // ====== СВИДЕТЕЛИ ======
-    function addWitness() {
+    function addWitness(value) {
         const list = document.getElementById('witnessList');
-        const item = document.createElement('div');
-        item.className = 'st-witness-item';
-        item.innerHTML = `
-            <input type="text" name="witnesses[]" class="st-input st-witness-input" placeholder="Например: Соседка" required>
-            <button type="button" class="st-remove-witness" onclick="removeWitness(this)">✕</button>
-        `;
-        list.appendChild(item);
+        list.appendChild(makeExhibit('witnesses[]', 'wt-input', 'Свидетель', '', removeWitness, value));
         updateWitnessPlaceholders();
     }
 
@@ -272,27 +321,41 @@
     }
 
     function updateWitnessPlaceholders() {
-        const inputs = document.querySelectorAll('.st-witness-input');
         const placeholders = [
             'Например: Соседка',
             'Например: Охранник',
             'Например: Продавец',
             'Например: Прохожий'
         ];
-        inputs.forEach((input, index) => {
+        document.querySelectorAll('.wt-input').forEach((input, index) => {
             input.placeholder = placeholders[index % placeholders.length];
         });
     }
 
-    // ====== ИНИЦИАЛИЗАЦИЯ ПЛЕЙСХОЛДЕРОВ ======
+    function updateCounters() {
+        document.querySelectorAll('.claim .textarea').forEach(textarea => {
+            textarea.dispatchEvent(new Event('input'));
+        });
+    }
+
     updateEvidencePlaceholders();
     updateWitnessPlaceholders();
+    // Форма могла вернуться заполненной после отклонённой темы — пересчитываем счётчики
+    updateCounters();
 
-    // ====== ГЕНЕРАЦИЯ ТЕМЫ ======
+    // ====== СЛУЧАЙНОЕ ДЕЛО ======
     function generateTopic() {
-        const btn = document.querySelector('.st-generate-btn');
-        btn.textContent = '⏳ ...';
+        const btn = document.getElementById('diceBtn');
+        const label = document.getElementById('diceLabel');
+        label.textContent = 'Бросаем…';
+        btn.classList.add('is-rolling');
         btn.disabled = true;
+
+        function done() {
+            label.textContent = 'Случайное дело';
+            btn.classList.remove('is-rolling');
+            btn.disabled = false;
+        }
 
         fetch('/generate_topic', {
             method: 'POST',
@@ -301,180 +364,85 @@
         .then(response => response.json())
         .then(data => {
             if (data.error) {
-                alert(data.error);
+                BC.toast(data.error);
+                done();
                 return;
             }
 
             const topic = data.topic;
-            const version = document.getElementById('promptVersionHidden').value;
-
             document.getElementById('topic').value = topic.topic;
 
-            if (version === 'FULL') {
+            if (activeVersion === 'FULL') {
                 document.getElementById('fullDescription').value = topic.description || '';
                 document.getElementById('defendant').value = topic.defendant || '';
                 document.getElementById('crime').value = topic.crime || '';
 
                 const evidenceList = document.getElementById('evidenceList');
-                if (topic.evidence && topic.evidence.length > 0) {
-                    evidenceList.innerHTML = '';
-                    topic.evidence.forEach((item) => {
-                        const div = document.createElement('div');
-                        div.className = 'st-evidence-item';
-                        div.innerHTML = `
-                            <input type="text" name="evidence[]" class="st-input st-evidence-input"
-                                   value="${item.replace(/"/g, '&quot;')}" placeholder="Например: Видео с камеры наблюдения" required>
-                            <button type="button" class="st-remove-evidence" onclick="removeEvidence(this)">✕</button>
-                        `;
-                        evidenceList.appendChild(div);
-                    });
-                }
-                if (!topic.evidence || topic.evidence.length === 0) {
-                    addEvidence();
-                }
+                evidenceList.innerHTML = '';
+                (topic.evidence && topic.evidence.length ? topic.evidence : ['']).forEach(item => addEvidence(item));
 
                 const witnessList = document.getElementById('witnessList');
-                if (topic.witnesses && topic.witnesses.length > 0) {
-                    witnessList.innerHTML = '';
-                    topic.witnesses.forEach((item) => {
-                        const div = document.createElement('div');
-                        div.className = 'st-witness-item';
-                        div.innerHTML = `
-                            <input type="text" name="witnesses[]" class="st-input st-witness-input"
-                                   value="${item.replace(/"/g, '&quot;')}" placeholder="Например: Соседка" required>
-                            <button type="button" class="st-remove-witness" onclick="removeWitness(this)">✕</button>
-                        `;
-                        witnessList.appendChild(div);
-                    });
-                }
-                if (!topic.witnesses || topic.witnesses.length === 0) {
-                    addWitness();
-                }
+                witnessList.innerHTML = '';
+                (topic.witnesses && topic.witnesses.length ? topic.witnesses : ['']).forEach(item => addWitness(item));
 
                 document.getElementById('circumstances').value = topic.circumstances || '';
-
-            } else if (version === 'MEDIUM') {
+            } else if (activeVersion === 'MEDIUM') {
                 document.getElementById('mediumDescription').value = topic.description || '';
                 document.getElementById('mediumContext').value = '';
-
             } else {
                 document.getElementById('compactDescription').value = topic.description || '';
                 document.getElementById('compactTags').value = '';
             }
 
             updateCounters();
-            btn.textContent = '🎲 Сгенерировать';
-            btn.disabled = false;
+            done();
         })
         .catch(() => {
-            alert('Ошибка генерации темы');
-            btn.textContent = '🎲 Сгенерировать';
-            btn.disabled = false;
-        });
-    }
-
-    function updateCounters() {
-        document.querySelectorAll('.st-textarea').forEach(textarea => {
-            const event = new Event('input');
-            textarea.dispatchEvent(event);
+            BC.toast('Не удалось подобрать случайное дело');
+            done();
         });
     }
 
     // ====== ПРОВЕРКА ФОРМЫ ======
     document.getElementById('topicForm').addEventListener('submit', function(e) {
-        const version = document.getElementById('promptVersionHidden').value;
         let errors = [];
 
-        if (version === 'FULL') {
-            const evidenceInputs = document.querySelectorAll('input[name="evidence[]"]');
-            let hasEmptyEvidence = false;
-            evidenceInputs.forEach(input => {
-                if (!input.value.trim()) hasEmptyEvidence = true;
-            });
-            if (hasEmptyEvidence) {
+        if (activeVersion === 'FULL') {
+            if ([...document.querySelectorAll('input[name="evidence[]"]')].some(i => !i.value.trim())) {
                 errors.push('Заполните все улики или удалите пустые поля');
             }
-
-            const witnessInputs = document.querySelectorAll('input[name="witnesses[]"]');
-            let hasEmptyWitness = false;
-            witnessInputs.forEach(input => {
-                if (!input.value.trim()) hasEmptyWitness = true;
-            });
-            if (hasEmptyWitness) {
+            if ([...document.querySelectorAll('input[name="witnesses[]"]')].some(i => !i.value.trim())) {
                 errors.push('Заполните всех свидетелей или удалите пустые поля');
             }
-
             const description = document.getElementById('fullDescription');
-            if (description.value.length < 10) {
-                errors.push('Описание дела должно быть не менее 10 символов');
-            }
-            if (description.value.length > 1000) {
-                errors.push('Описание дела не должно превышать 1000 символов');
-            }
+            if (description.value.length < 10) errors.push('Описание дела должно быть не менее 10 символов');
+            if (description.value.length > 1000) errors.push('Описание дела не должно превышать 1000 символов');
         }
 
-        if (version === 'MEDIUM') {
+        if (activeVersion === 'MEDIUM') {
             const description = document.getElementById('mediumDescription');
-            if (description.value.length < 5) {
-                errors.push('Описание должно быть не менее 5 символов');
-            }
-            if (description.value.length > 500) {
-                errors.push('Описание не должно превышать 500 символов');
-            }
+            if (description.value.length < 5) errors.push('Описание должно быть не менее 5 символов');
+            if (description.value.length > 500) errors.push('Описание не должно превышать 500 символов');
         }
 
-        if (version === 'COMPACT') {
+        if (activeVersion === 'COMPACT') {
             const description = document.getElementById('compactDescription');
-            if (description.value.length < 2) {
-                errors.push('Описание должно быть не менее 2 символов');
-            }
-            if (description.value.length > 100) {
-                errors.push('Описание не должно превышать 100 символов');
-            }
+            if (description.value.length < 2) errors.push('Описание должно быть не менее 2 символов');
+            if (description.value.length > 100) errors.push('Описание не должно превышать 100 символов');
         }
 
         if (errors.length > 0) {
             e.preventDefault();
-            alert(errors.join('\n'));
+            errors.forEach(msg => BC.toast(msg, 'error', 'Иск не принят'));
+            return;
         }
+
+        // Проверка темы занимает несколько секунд — показываем, что иск ушёл
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.classList.add('is-loading');
+        document.getElementById('submitLabel').textContent = 'Проверяем тему…';
+        this.classList.add('is-submitting');
     });
 </script>
-
-<style>
-.st-generate-btn {
-    padding: 10px 20px;
-    background: #161210;
-    border: 1px solid #2a2018;
-    border-radius: 8px;
-    color: #c9a84c;
-    cursor: pointer;
-    font-size: 0.85em;
-    white-space: nowrap;
-    transition: all 0.3s ease;
-    font-family: inherit;
-}
-
-.st-generate-btn:hover:not(:disabled) {
-    background: #c9a84c;
-    color: #1a1208;
-    border-color: #c9a84c;
-}
-
-.st-generate-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-[data-theme="light"] .st-generate-btn {
-    background: #f8f2e4;
-    border-color: #ddd0b4;
-    color: #9a7d2e;
-}
-
-[data-theme="light"] .st-generate-btn:hover:not(:disabled) {
-    background: #c9a84c;
-    color: #1a1208;
-}
-</style>
-
 {% endblock %}

@@ -1,188 +1,210 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
+
 {% block title %}Профиль — BinaryClash{% endblock %}
 
 {% block content %}
-<div class="profile-page">
-
-    <div class="profile-card">
-
-        <!-- Декоративный баннер -->
-        <div class="profile-banner">
-            <div class="profile-banner-glow"></div>
-            <div class="profile-banner-grid"></div>
-        </div>
-
-        <!-- Аватар + загрузка -->
-        <div class="profile-identity">
-            <form id="avatarForm" action="/profile/avatar" method="post" enctype="multipart/form-data">
-                <label class="profile-avatar-big" title="Сменить аватар">
-                    {% if profile_user.avatar %}
-                    <img id="avatarPreview" src="{{ profile_user.avatar }}" alt="{{ profile_user.user_name }}">
-                    {% else %}
-                    <span id="avatarLetter">{{ profile_user.user_name[0]|upper }}</span>
-                    <img id="avatarPreview" src="" alt="" style="display:none;">
-                    {% endif %}
-                    <div class="profile-avatar-overlay">
-                        <i data-lucide="camera"></i>
-                        <span>Изменить</span>
-                    </div>
-                    <input type="file" name="avatar" id="avatarInput" accept="image/*" hidden>
-                </label>
-            </form>
-
-            <div class="profile-username-row" id="usernameView">
-                <h1 class="profile-username">{{ profile_user.user_name }}</h1>
-                <button type="button" class="profile-username-edit" title="Изменить никнейм" onclick="toggleUsernameEdit(true)">
-                    <i data-lucide="pencil"></i>
-                </button>
-            </div>
-            <form class="profile-username-form" id="usernameForm" action="/profile/username" method="post">
-                <input type="text" name="user_name" id="usernameInput"
-                       value="{{ profile_user.user_name }}" maxlength="24" minlength="3"
-                       autocomplete="off" required>
-                <button type="submit" class="profile-username-btn profile-username-btn--save" title="Сохранить">
-                    <i data-lucide="check"></i>
-                </button>
-                <button type="button" class="profile-username-btn profile-username-btn--cancel" title="Отмена" onclick="toggleUsernameEdit(false)">
-                    <i data-lucide="x"></i>
-                </button>
-            </form>
-
-            <!-- НОВАЯ КНОПКА ГЕНЕРАЦИИ НИКНЕЙМА -->
-            <button type="button" class="btn-generate" id="generateNicknameBtn">
-                🎲 Сгенерировать никнейм
-            </button>
-            <div id="generatedNickname"></div>
-
-            <div class="profile-email-chip">
-                <i data-lucide="mail"></i>
-                {{ profile_user.email }}
-            </div>
-
-            {% if status == 'saved' %}
-            <div class="profile-toast profile-toast--ok"><i data-lucide="check-circle-2"></i> Аватар обновлён</div>
-            {% elif status == 'removed' %}
-            <div class="profile-toast profile-toast--ok"><i data-lucide="check-circle-2"></i> Аватар удалён</div>
-            {% elif status == 'badimage' %}
-            <div class="profile-toast profile-toast--err"><i data-lucide="alert-triangle"></i> Не удалось обработать файл</div>
-            {% elif status == 'nofile' %}
-            <div class="profile-toast profile-toast--err"><i data-lucide="alert-triangle"></i> Файл не выбран</div>
-            {% elif status == 'name_saved' %}
-            <div class="profile-toast profile-toast--ok"><i data-lucide="check-circle-2"></i> Никнейм изменён</div>
-            {% elif status == 'name_taken' %}
-            <div class="profile-toast profile-toast--err"><i data-lucide="alert-triangle"></i> Этот никнейм уже занят</div>
-            {% elif status == 'name_len' %}
-            <div class="profile-toast profile-toast--err"><i data-lucide="alert-triangle"></i> Никнейм должен быть от 3 до 24 символов</div>
-            {% elif status == 'avatar_saved' %}
-            <div class="profile-toast profile-toast--ok"><i data-lucide="check-circle-2"></i> Аватар из библиотеки установлен</div>
-            {% endif %}
-
-            <div class="profile-avatar-actions">
-                <button type="button" class="profile-btn profile-btn--primary" onclick="document.getElementById('avatarInput').click()">
-                    <i data-lucide="upload"></i> Загрузить фото
-                </button>
-                {% if profile_user.avatar %}
-                <form action="/profile/avatar/delete" method="post" style="display:inline;">
-                    <button type="submit" class="profile-btn profile-btn--ghost">
-                        <i data-lucide="trash-2"></i> Удалить
-                    </button>
-                </form>
-                {% endif %}
-                <!-- НОВАЯ КНОПКА БИБЛИОТЕКИ -->
-                <button type="button" class="btn-library" id="openAvatarLibrary">
-                    📚 Библиотека
-                </button>
-            </div>
-            <p class="profile-avatar-hint">JPG, PNG, WEBP или GIF · до 5 МБ · авто-обрезка в квадрат</p>
-        </div>
-
-        <!-- Информационные блоки -->
-        <div class="profile-info-grid">
-
-            <div class="profile-info-item">
-                <div class="profile-info-icon"><i data-lucide="user-round"></i></div>
-                <div class="profile-info-body">
-                    <span class="profile-info-label">Никнейм</span>
-                    <span class="profile-info-value">{{ profile_user.user_name }}</span>
-                </div>
-            </div>
-
-            <div class="profile-info-item">
-                <div class="profile-info-icon"><i data-lucide="at-sign"></i></div>
-                <div class="profile-info-body">
-                    <span class="profile-info-label">Почта</span>
-                    <span class="profile-info-value">{{ profile_user.email }}</span>
-                </div>
-            </div>
-
-            <div class="profile-info-item">
-                <div class="profile-info-icon">
-                    {% if via_google %}<i data-lucide="globe"></i>{% else %}<i data-lucide="key-round"></i>{% endif %}
-                </div>
-                <div class="profile-info-body">
-                    <span class="profile-info-label">Способ входа</span>
-                    <span class="profile-info-value">
-                        {% if via_google %}Google-аккаунт{% else %}Email и пароль{% endif %}
-                    </span>
-                </div>
-            </div>
-
-            <div class="profile-info-item">
-                <div class="profile-info-icon"><i data-lucide="hash"></i></div>
-                <div class="profile-info-body">
-                    <span class="profile-info-label">ID игрока</span>
-                    <span class="profile-info-value">#{{ '%06d'|format(profile_user.id) }}</span>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Статус-бейджи -->
-        <div class="profile-badges">
-            {% if via_google %}
-            <span class="profile-status-badge profile-status-badge--google">
-                <i data-lucide="badge-check"></i> Verified через Google
-            </span>
-            {% endif %}
-            {% if has_password %}
-            <span class="profile-status-badge profile-status-badge--secure">
-                <i data-lucide="shield-check"></i> Защищён паролем
-            </span>
-            {% endif %}
-            <span class="profile-status-badge profile-status-badge--member">
-                <i data-lucide="gavel"></i> Участник суда
-            </span>
-        </div>
-
-        <div class="profile-footer-actions">
-            <a href="/select_mode" class="profile-btn profile-btn--primary profile-btn--wide">
-                <i data-lucide="swords"></i> К аренам
-            </a>
-            <a href="/logout" class="profile-btn profile-btn--danger profile-btn--wide">
-                <i data-lucide="log-out"></i> Выйти из аккаунта
-            </a>
-        </div>
-
-    </div>
+{% set messages = {
+    'saved': ('Аватар обновлён', 'success'),
+    'removed': ('Аватар удалён', 'success'),
+    'badimage': ('Не удалось обработать файл', 'error'),
+    'nofile': ('Файл не выбран', 'error'),
+    'badavatar': ('Этот файл нельзя выбрать', 'error'),
+    'name_saved': ('Никнейм изменён', 'success'),
+    'name_taken': ('Этот никнейм уже занят', 'error'),
+    'name_len': ('Никнейм должен быть от 3 до 24 символов', 'error'),
+    'avatar_saved': ('Аватар из библиотеки установлен', 'success'),
+} %}
+{% if status in messages %}
+<div class="toast-container">
+    {% set msg = messages[status] %}
+    {{ ui.toast(msg[0], 'Принято' if msg[1] == 'success' else 'Отказано', msg[1]) }}
 </div>
+{% endif %}
 
-<!-- МОДАЛЬНОЕ ОКНО БИБЛИОТЕКИ АВАТАРОВ -->
-<div class="avatar-modal" id="avatarModal">
+{% set player_no = '%06d'|format(profile_user.id) %}
+
+<section class="wrap page">
+    <header class="page-head">
+        <span class="kicker" data-reveal>Личное дело <i>/</i> <b>№&nbsp;{{ player_no }}</b></span>
+        <h1 class="page-title" data-reveal style="--i:1">Удостоверение <em>участника</em></h1>
+    </header>
+
+    <article class="idcard" data-reveal="paper" style="--i:2">
+        <div class="idcard__band">
+            <span>BinaryClash · удостоверение участника суда</span>
+            <span>№ {{ player_no }}</span>
+        </div>
+
+        <div class="idcard__body">
+            <div class="photo-wrap">
+                <form id="avatarForm" action="/profile/avatar" method="post" enctype="multipart/form-data">
+                    <label class="photo" title="Сменить фото">
+                        {% if profile_user.avatar %}
+                        <img id="avatarPreview" src="{{ profile_user.avatar }}" alt="Фото: {{ profile_user.user_name }}">
+                        {% else %}
+                        <span id="avatarLetter">{{ profile_user.user_name[0]|upper }}</span>
+                        {% endif %}
+                        <span class="photo__over">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                            Сменить фото
+                        </span>
+                        <input type="file" name="avatar" id="avatarInput" accept="image/*" hidden>
+                    </label>
+                </form>
+                <span class="photo__corners" aria-hidden="true"></span>
+                <svg class="idseal" viewBox="0 0 120 120" aria-hidden="true">
+                    <defs><path id="sealRing" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>
+                    <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="3"/>
+                    <circle cx="60" cy="60" r="53" fill="none" stroke="currentColor" stroke-width="1"/>
+                    <circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                    <text><textPath href="#sealRing" textLength="270" lengthAdjust="spacing">BINARYCLASH · СУД НЕЙРОСЕТЕЙ · </textPath></text>
+                    <text class="core" x="60" y="68">БК</text>
+                </svg>
+            </div>
+
+            <div class="idfields">
+                <div class="idfield idfield--wide">
+                    <span class="idfield__label">Никнейм</span>
+                    <div class="idname" id="usernameView">
+                        <h2>{{ profile_user.user_name }}</h2>
+                        <button type="button" class="pen-btn" title="Изменить никнейм" aria-label="Изменить никнейм" onclick="toggleUsernameEdit(true)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg>
+                        </button>
+                    </div>
+                    <form class="name-form" id="usernameForm" action="/profile/username" method="post">
+                        <div class="field__control">
+                            <input class="input" type="text" name="user_name" id="usernameInput"
+                                   value="{{ profile_user.user_name }}" maxlength="24" minlength="3"
+                                   autocomplete="off" required aria-label="Новый никнейм">
+                        </div>
+                        <button type="submit" class="square-btn" title="Сохранить" aria-label="Сохранить">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+                        </button>
+                        <button type="button" class="square-btn square-btn--ghost" title="Отмена" aria-label="Отмена" onclick="toggleUsernameEdit(false)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
+                    <div class="suggested" id="generatedNickname"></div>
+                </div>
+
+                <div class="idfield idfield--wide">
+                    <span class="idfield__label">Электронная почта</span>
+                    <span class="idfield__value">{{ profile_user.email }}</span>
+                </div>
+                <div class="idfield">
+                    <span class="idfield__label">Способ входа</span>
+                    <span class="idfield__value">{% if via_google %}Google-аккаунт{% else %}Email и пароль{% endif %}</span>
+                </div>
+                <div class="idfield">
+                    <span class="idfield__label">Дата выдачи</span>
+                    <span class="idfield__value">{{ profile_user.created_at.strftime('%d.%m.%Y') if profile_user.created_at else '—' }}</span>
+                </div>
+                <div class="idfield">
+                    <span class="idfield__label">ID игрока</span>
+                    <span class="idfield__value">#{{ player_no }}</span>
+                </div>
+                <div class="idfield">
+                    <span class="idfield__label">Статус</span>
+                    <span class="idfield__value">Действительно</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="idcard__foot">
+            <div class="idcard__code">
+                <div class="barcode" data-barcode="{{ player_no }}-{{ profile_user.user_name }}"></div>
+                <span>{{ player_no }}</span>
+            </div>
+            <div class="idstamps">
+                {% if via_google %}<span class="stamp stamp--blue" data-stamp data-delay="300">Подтверждён Google</span>{% endif %}
+                {% if has_password %}<span class="stamp stamp--green" data-stamp data-delay="500">Защищён паролем</span>{% endif %}
+                <span class="stamp" data-stamp="loud" data-delay="700">Участник суда</span>
+            </div>
+            <div class="idsign">
+                <span class="colophon__line">
+                    <svg class="signature" viewBox="0 0 160 48" aria-hidden="true">
+                        <path pathLength="1" d="M8 36c6-10 10-26 16-26s-2 22 2 22 8-16 13-16-1 12 4 12 9-10 14-10 2 8 7 8c6 0 12-12 20-12 5 0 0 9 6 9 8 0 18-8 30-6M30 42c30-4 70-5 110-3"/>
+                    </svg>
+                </span>
+                <span class="colophon__role">подпись владельца</span>
+            </div>
+        </div>
+    </article>
+
+    <div class="idactions" data-reveal>
+        <button type="button" class="btn" onclick="document.getElementById('avatarInput').click()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+            Загрузить фото
+        </button>
+        <button type="button" class="btn btn--ghost" id="openAvatarLibrary">Картотека фото</button>
+        {% if profile_user.avatar %}
+        <form action="/profile/avatar/delete" method="post">
+            <button type="submit" class="btn btn--ghost">Удалить фото</button>
+        </form>
+        {% endif %}
+        <button type="button" class="btn btn--ghost" id="generateNicknameBtn"><span>Случайный никнейм</span></button>
+    </div>
+    <p class="idhint">JPG, PNG, WEBP или GIF · до 5 МБ · авто-обрезка в квадрат</p>
+
+    <div class="record" id="history">
+        <header class="sect-head">
+            <span class="sect-head__num">§</span>
+            <h2>Судебная практика</h2>
+            <span class="kicker sect-head__aside">победа — угаданный исход дела</span>
+        </header>
+        <dl class="record__stats">
+            <div><dt>Рейтинг</dt><dd>{{ stats.rating }}</dd></div>
+            <div><dt>Процессов</dt><dd>{{ stats.total }}</dd></div>
+            <div><dt>Побед</dt><dd>{{ stats.wins }}</dd></div>
+            <div><dt>Поражений</dt><dd>{{ stats.losses }}</dd></div>
+            <div><dt>Процент побед</dt><dd>{{ stats.percent }}%</dd></div>
+        </dl>
+        {% set sides = {'prosecutor': 'Прокурор', 'advocate': 'Адвокат'} %}
+        {% if processes %}
+        <ul class="record__list">
+            {% for p in processes %}
+            <li>
+                <a href="/classic_court/process/{{ p.id }}">
+                    <span class="record__topic">{{ p.topic }}</span>
+                    <span class="record__meta">{{ p.created_at.strftime('%d.%m.%Y') }} · {{ p.prompt_version }}</span>
+                    <span class="record__result">
+                        {%- if not p.winner %}Не завершён
+                        {%- else %}Победил {{ sides[p.winner]|lower }}{% if p.prediction %} · {{ 'угадано' if p.prediction == p.winner else 'не угадано' }}{% endif %}
+                        {%- endif %}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="hint">Вы ещё не провели ни одного процесса.</p>
+        {% endif %}
+    </div>
+
+    <div class="idexit">
+        <a href="/select_mode" class="btn">К аренам {{ ui.arrow() }}</a>
+        <a href="/logout" class="btn btn--danger">Выйти из аккаунта</a>
+    </div>
+</section>
+
+<!-- Картотека аватаров -->
+<div class="avatar-modal" id="avatarModal" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
     <div class="avatar-modal-content">
         <div class="avatar-modal-header">
-            <h2>📚 Библиотека аватаров</h2>
-            <button class="avatar-modal-close" id="closeModal">&times;</button>
+            <h2 id="avatarModalTitle">Картотека фотографий</h2>
+            <button class="avatar-modal-close" id="closeModal" type="button" aria-label="Закрыть">&times;</button>
         </div>
         <div class="avatar-modal-body" id="avatarGrid">
-            <p class="avatar-empty-message">
-                <span>⏳</span>
-                Загрузка...
-            </p>
+            <p class="avatar-empty-message">Достаём фотографии из ящика…</p>
         </div>
     </div>
 </div>
 
 <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-barcode]').forEach(function (el) { BC.barcode(el, el.dataset.barcode); });
+    });
+
     (function() {
         var input = document.getElementById('avatarInput');
         var form = document.getElementById('avatarForm');
@@ -208,16 +230,19 @@
             form.classList.remove('active');
             view.style.display = '';
             inp.value = inp.defaultValue;
+            document.getElementById('generatedNickname').textContent = '';
         }
     }
 
-    // ====== ГЕНЕРАЦИЯ НИКНЕЙМА ======
-    document.getElementById('generateNicknameBtn')?.addEventListener('click', function() {
+    // ====== СЛУЧАЙНЫЙ НИКНЕЙМ ======
+    document.getElementById('generateNicknameBtn').addEventListener('click', function() {
         var btn = this;
+        var label = btn.querySelector('span');
         var display = document.getElementById('generatedNickname');
         var input = document.getElementById('usernameInput');
 
-        btn.textContent = '⏳ Генерация...';
+        label.textContent = 'Подбираем…';
+        btn.classList.add('is-loading');
         btn.disabled = true;
 
         fetch('/generate_nickname', {
@@ -226,36 +251,40 @@
         })
         .then(response => response.json())
         .then(data => {
-            if (data.nickname) {
-                display.textContent = '🎲 ' + data.nickname;
-                display.style.display = 'block';
-                display.classList.add('show');
-                if (input) {
-                    input.value = data.nickname;
-                }
-                // Автоматически открываем редактирование
-                if (!document.getElementById('usernameForm').classList.contains('active')) {
-                    toggleUsernameEdit(true);
-                }
+            if (!data.nickname) return;
+            input.value = data.nickname;
+            if (!document.getElementById('usernameForm').classList.contains('active')) {
+                toggleUsernameEdit(true);
+                input.value = data.nickname;
             }
+            BC.type(display, 'Предложено: ' + data.nickname + ' — сохраните галочкой', 14);
         })
         .catch(() => {
             showToast('Ошибка генерации никнейма', 'error');
         })
         .finally(() => {
-            btn.textContent = '🎲 Сгенерировать никнейм';
+            label.textContent = 'Случайный никнейм';
+            btn.classList.remove('is-loading');
             btn.disabled = false;
         });
     });
 
-    // ====== БИБЛИОТЕКА АВАТАРОВ ======
+    // ====== КАРТОТЕКА АВАТАРОВ ======
     var modal = document.getElementById('avatarModal');
     var grid = document.getElementById('avatarGrid');
     var closeBtn = document.getElementById('closeModal');
 
-    document.getElementById('openAvatarLibrary')?.addEventListener('click', function() {
+    function emptyMessage(text) {
+        grid.innerHTML = '';
+        var p = document.createElement('p');
+        p.className = 'avatar-empty-message';
+        p.innerHTML = text;
+        grid.appendChild(p);
+    }
+
+    document.getElementById('openAvatarLibrary').addEventListener('click', function() {
         modal.classList.add('open');
-        grid.innerHTML = '<p class="avatar-empty-message"><span>⏳</span>Загрузка...</p>';
+        emptyMessage('Достаём фотографии из ящика…');
 
         fetch('/get_avatars')
             .then(response => response.json())
@@ -263,31 +292,27 @@
                 if (data.avatars && data.avatars.length > 0) {
                     grid.innerHTML = '';
                     data.avatars.forEach(function(path) {
-                        var div = document.createElement('div');
-                        div.className = 'avatar-item';
-                        div.innerHTML = `
-                            <img src="${path}" alt="Avatar" loading="lazy">
-                            <div class="avatar-check">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            </div>
-                        `;
-                        div.addEventListener('click', function() {
-                            selectAvatar(path);
-                        });
-                        grid.appendChild(div);
+                        var item = document.createElement('button');
+                        item.type = 'button';
+                        item.className = 'avatar-item';
+                        var img = document.createElement('img');
+                        img.src = path;
+                        img.alt = '';
+                        img.loading = 'lazy';
+                        var cap = document.createElement('span');
+                        cap.className = 'avatar-item__cap';
+                        cap.textContent = 'Выбрать';
+                        item.appendChild(img);
+                        item.appendChild(cap);
+                        item.addEventListener('click', function() { selectAvatar(path); });
+                        grid.appendChild(item);
                     });
                 } else {
-                    grid.innerHTML = `
-                        <p class="avatar-empty-message">
-                            <span>📂</span>
-                            В библиотеке пока нет аватаров.<br>
-                            Добавьте фото в папку <code style="color:#c9a84c;">static/avatars/</code>
-                        </p>
-                    `;
+                    emptyMessage('Картотека пока пуста.<br>Добавьте фото в папку <code>static/avatars/</code>');
                 }
             })
             .catch(function() {
-                grid.innerHTML = '<p class="avatar-empty-message"><span>❌</span>Ошибка загрузки библиотеки</p>';
+                emptyMessage('Не удалось открыть картотеку');
             });
     });
 
@@ -308,7 +333,6 @@
         });
     }
 
-    // Закрытие модалки
     closeBtn.onclick = function() {
         modal.classList.remove('open');
     };
@@ -319,53 +343,10 @@
         }
     });
 
-    // Закрытие по Escape
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' && modal.classList.contains('open')) {
             modal.classList.remove('open');
         }
     });
-
-    // ====== ТОСТЫ ======
-    function showToast(message, type) {
-        var existing = document.querySelector('.toast-container');
-        if (existing) existing.remove();
-
-        var container = document.createElement('div');
-        container.className = 'toast-container';
-        var toast = document.createElement('div');
-        toast.className = 'toast-message' + (type === 'success' ? ' toast-success' : '');
-
-        var icon = document.createElement('div');
-        icon.className = 'toast-icon';
-        if (type === 'success') {
-            icon.innerHTML = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
-        } else {
-            icon.innerHTML = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
-        }
-
-        var content = document.createElement('div');
-        content.className = 'toast-content';
-        var title = document.createElement('div');
-        title.className = 'toast-title';
-        title.textContent = type === 'success' ? 'Успешно' : 'Ошибка';
-        var text = document.createElement('div');
-        text.className = 'toast-text';
-        text.textContent = message;
-
-        content.appendChild(title);
-        content.appendChild(text);
-        toast.appendChild(icon);
-        toast.appendChild(content);
-        container.appendChild(toast);
-        document.body.prepend(container);
-
-        setTimeout(function() {
-            toast.classList.add('fade-out');
-            toast.addEventListener('animationend', function() {
-                toast.remove();
-            });
-        }, 3000);
-    }
 </script>
 {% endblock %}

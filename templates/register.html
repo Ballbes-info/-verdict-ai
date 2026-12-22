@@ -1,45 +1,67 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
 
 {% block title %}Регистрация — BinaryClash{% endblock %}
 
 {% block content %}
 {% if step == 1 %}
 <div class="toast-container">
-    {% if error %}
-    <div class="toast-message">
-        <div class="toast-icon">
-            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        </div>
-        <div class="toast-content">
-            <div class="toast-title">Ошибка</div>
-            <div class="toast-text">{{ error }}</div>
+    {% if error %}{{ ui.toast(error, 'Ошибка') }}{% endif %}
+    {% if email_in %}{{ ui.toast('Этот email уже зарегистрирован. Войдите или восстановите пароль.', 'Почта занята') }}{% endif %}
+    {% if passw_error %}{{ ui.toast('Пароли не совпадают или короче 6 символов.', 'Проверьте пароль') }}{% endif %}
+    {% if mail_error %}{{ ui.toast('Не получилось отправить письмо с кодом. Попробуйте позже.', 'Письмо не ушло') }}{% endif %}
+</div>
+
+<section class="wrap auth">
+    <div data-reveal="paper">
+        <div class="pass">
+            {{ ui.paperclip() }}
+            <div class="pass__inner">
+                <div class="pass__top">
+                    <div>
+                        <span class="kicker">Форма № 2-Р <i>/</i> лист 1 из 2</span>
+                        <h1 class="pass__title">Заявление о&nbsp;допуске</h1>
+                        <p class="pass__desc">Укажите почту и&nbsp;пароль&nbsp;— пришлём шестизначный код.</p>
+                    </div>
+                    <div class="barcode" data-barcode="register-form"></div>
+                </div>
+
+                <form method="post" class="pass__form" id="registerForm">
+                    <div class="field">
+                        <label class="field__label" for="regEmail">Электронная почта <span class="req">*</span></label>
+                        <div class="field__control">
+                            <input class="input" type="email" name="email" id="regEmail" placeholder="name@mail.ru" autocomplete="email" required>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="regPass">Придумайте пароль <span class="req">*</span></label>
+                        <div class="field__control">
+                            <input class="input" type="password" name="pass" id="regPass" placeholder="не короче 7 символов" autocomplete="new-password" required>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="regPass2">Повторите пароль <span class="req">*</span></label>
+                        <div class="field__control">
+                            <input class="input" type="password" name="repid_pass" id="regPass2" placeholder="ещё раз" autocomplete="new-password" required>
+                        </div>
+                    </div>
+                    <button class="btn btn--block" name="action" value="first_step" type="submit">Продолжить {{ ui.arrow() }}</button>
+                </form>
+
+                <div class="pass__alt">
+                    <div class="or">или</div>
+                    <a href="/auth/google" class="btn btn--ghost btn--block btn-google">{{ ui.google_g() }} Через Google</a>
+                </div>
+
+                <p class="pass__foot">Пропуск уже есть? <a class="link" href="/">Войти в зал</a></p>
+            </div>
         </div>
     </div>
-    {% endif %}
-</div>
-
-<div class="register-page">
-    <form method="post" class="auth-form" id="registerForm">
-        <input type="email" name="email" class="email" placeholder="Электронная почта" required>
-
-        <input type="password" name="pass" class="pass" placeholder="Придумайте пароль" required>
-        <input type="password" name="repid_pass" class="pass" placeholder="Повторите пароль" required>
-
-        <button name="action" value="first_step" type="submit">Продолжить</button>
-        <div class="auth-divider"><span>или</span></div>
-        <a href="/auth/google" class="btn-google">
-            <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-            Зарегистрироваться через Google
-        </a>
-    </form>
-</div>
+</section>
 
 <script>
-    document.querySelectorAll('.toast-message').forEach(toast => {
-        setTimeout(() => {
-            toast.classList.add('fade-out');
-            toast.addEventListener('animationend', () => toast.remove());
-        }, 4000);
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-barcode]').forEach(function (el) { BC.barcode(el, el.dataset.barcode); });
     });
 
     const form = document.getElementById('registerForm');
@@ -70,39 +92,36 @@
 </script>
 
 {% elif step == 2 %}
-<div class="verification-page">
-    <form method="post" class="verification-form" id="verifyForm">
-        <div class="verification-header">
-            <h2>Подтверждение профиля</h2>
-            <p>Мы отправили 6-значный код подтверждения на вашу электронную почту. Введите его ниже для завершения регистрации.</p>
-            {% if code_error %}
-            <p style="color: #ff6b6b; margin-top:10px;">Неверный код. Попробуйте снова.</p>
-            {% endif %}
-            {% if error %}
-            <p style="color: #ff6b6b; margin-top:10px;">{{ error }}</p>
-            {% endif %}
+<section class="wrap auth">
+    <div data-reveal="paper">
+        <div class="pass">
+            <div class="pass__inner">
+                <div class="pass__top">
+                    <div>
+                        <span class="kicker">Форма № 2-Р <i>/</i> лист 2 из 2</span>
+                        <h1 class="pass__title">Подтверждение профиля</h1>
+                        <p class="pass__desc">Мы отправили 6-значный код {% if email %}на <b>{{ email }}</b>{% else %}на вашу почту{% endif %}. Впишите его в&nbsp;клетки&nbsp;— как индекс на конверте.</p>
+                    </div>
+                </div>
+
+                {% if code_error %}<p class="form-error">Неверный код. Попробуйте снова.</p>{% endif %}
+                {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+
+                <form method="post" class="pass__form verification-form" id="verifyForm">
+                    {{ ui.index_cells() }}
+                    <input type="hidden" name="full_code" id="fullCode">
+                    <button class="btn btn--block" name="action" value="second_step" type="submit">Подтвердить код {{ ui.arrow() }}</button>
+                </form>
+
+                <p class="resend">
+                    Не получили код?
+                    <a href="#" class="resend-link" id="resendCode">Отправить повторно</a>
+                    <span class="timer" id="timerDisplay"></span>
+                </p>
+            </div>
         </div>
-
-        <div class="code-container">
-            <input type="text" class="code-input" maxlength="1" pattern="\d*" inputmode="numeric" required>
-            <input type="text" class="code-input" maxlength="1" pattern="\d*" inputmode="numeric" required>
-            <input type="text" class="code-input" maxlength="1" pattern="\d*" inputmode="numeric" required>
-            <input type="text" class="code-input" maxlength="1" pattern="\d*" inputmode="numeric" required>
-            <input type="text" class="code-input" maxlength="1" pattern="\d*" inputmode="numeric" required>
-            <input type="text" class="code-input" maxlength="1" pattern="\d*" inputmode="numeric" required>
-        </div>
-
-        <input type="hidden" name="full_code" id="fullCode">
-
-        <button name="action" value="second_step" type="submit">Подтвердить код</button>
-
-        <div class="resend-text">
-            Не получили код?
-            <a href="#" class="resend-link" id="resendCode">Отправить повторно</a>
-            <span id="timerDisplay" style="color: #8a7f6e; font-size: 14px; margin-left: 8px; display: inline-block; min-width: 60px;"></span>
-        </div>
-    </form>
-</div>
+    </div>
+</section>
 
 <script>
     const inputs = document.querySelectorAll('.code-input');
@@ -113,21 +132,19 @@
     let timerInterval = null;
     let canResend = false;
 
+    BC.indexCells(form);
+
     inputs.forEach((input, index) => {
         input.addEventListener('input', (e) => {
-            const value = e.target.value;
-            if (value.length > 0) {
-                if (index < inputs.length - 1) {
-                    inputs[index + 1].focus();
-                }
+            e.target.value = e.target.value.replace(/\D/g, '');
+            if (e.target.value.length > 0 && index < inputs.length - 1) {
+                inputs[index + 1].focus();
             }
         });
 
         input.addEventListener('keydown', (e) => {
-            if (e.key === 'Backspace' && input.value.length === 0) {
-                if (index > 0) {
-                    inputs[index - 1].focus();
-                }
+            if (e.key === 'Backspace' && input.value.length === 0 && index > 0) {
+                inputs[index - 1].focus();
             }
         });
 
@@ -143,7 +160,7 @@
         });
     });
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', () => {
         let code = '';
         inputs.forEach(inp => code += inp.value);
         fullCodeInput.value = code;
@@ -155,7 +172,7 @@
 
         resendLink.style.pointerEvents = 'none';
         resendLink.style.opacity = '0.5';
-        timerDisplay.textContent = `(0:${String(timeLeft).padStart(2, '0')})`;
+        timerDisplay.textContent = '(2:00)';
         timerDisplay.style.display = 'inline-block';
 
         if (timerInterval) clearInterval(timerInterval);
@@ -192,12 +209,11 @@
         })
         .then(response => response.json())
         .then(data => {
+            resendLink.textContent = 'Отправить повторно';
             if (data.success) {
-                resendLink.textContent = 'Отправить повторно';
                 startTimer();
                 showToast('Код отправлен повторно', 'success');
             } else {
-                resendLink.textContent = 'Отправить повторно';
                 resendLink.style.pointerEvents = 'auto';
                 resendLink.style.opacity = '1';
                 showToast(data.error || 'Ошибка отправки', 'error');
@@ -211,48 +227,8 @@
         });
     });
 
-    function showToast(message, type) {
-        const existing = document.querySelector('.toast-container');
-        if (existing) existing.remove();
-
-        const container = document.createElement('div');
-        container.className = 'toast-container';
-        const toast = document.createElement('div');
-        toast.className = 'toast-message' + (type === 'success' ? ' toast-success' : '');
-
-        const icon = document.createElement('div');
-        icon.className = 'toast-icon';
-        if (type === 'success') {
-            icon.innerHTML = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
-        } else {
-            icon.innerHTML = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
-        }
-
-        const content = document.createElement('div');
-        content.className = 'toast-content';
-        const title = document.createElement('div');
-        title.className = 'toast-title';
-        title.textContent = type === 'success' ? 'Успешно' : 'Ошибка';
-        const text = document.createElement('div');
-        text.className = 'toast-text';
-        text.textContent = message;
-
-        content.appendChild(title);
-        content.appendChild(text);
-        toast.appendChild(icon);
-        toast.appendChild(content);
-        container.appendChild(toast);
-        document.body.prepend(container);
-
-        setTimeout(() => {
-            toast.classList.add('fade-out');
-            toast.addEventListener('animationend', () => toast.remove());
-        }, 3000);
-    }
-
-    // Запускаем таймер только один раз при загрузке
+    // Таймер запускается один раз при загрузке
     startTimer();
 </script>
 {% endif %}
-
 {% endblock %}

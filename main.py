@@ -15,7 +15,12 @@ from authlib.integrations.flask_client import OAuth
 from PIL import Image
 from dotenv import load_dotenv
 from datetime import datetime
-from court_config import COURT_MODELS, CLASSIC_COURT_ROLES, PROMPT_VERSIONS
+from court_config import ALL_COURT_MODELS, COURT_MODELS, CLASSIC_COURT_ROLES, PROMPT_VERSIONS
+from moderation import check_topic
+from data.court_process import CourtProcess, CourtMessage
+from ai_client import ModelError
+from sqlalchemy.exc import IntegrityError
+import court_game
 
 load_dotenv()
 
@@ -445,17 +450,37 @@ def auth_google_callback():
     return redirect('/select_mode')
 
 
+# Баллы рейтинга за угаданного победителя
+POINTS_PER_WIN = 10
+
+
 @app.route('/profile')
 @login_required
 def profile():
     ses = db_session.create_session()
     user = ses.query(User).filter(User.id == session['user_id']).first()
+    processes = ses.query(CourtProcess).filter(
+        CourtProcess.user_id == session['user_id']
+    ).order_by(CourtProcess.id.desc()).all()
     ses.close()
     if not user:
         session.clear()
         return redirect('/')
+
+    # Победа — угаданный исход; процессы без прогноза в счёт не идут
+    bets = [p for p in processes if p.winner and p.prediction]
+    wins = sum(p.winner == p.prediction for p in bets)
+    stats = {
+        'total': len(processes),
+        'wins': wins,
+        'losses': len(bets) - wins,
+        'percent': round(100 * wins / len(bets)) if bets else 0,
+        'rating': wins * POINTS_PER_WIN,
+    }
     return render_template(
         'profile.html',
+        processes=processes,
+        stats=stats,
         profile_user=user,
         has_password=bool(user.password),
         via_google=bool(user.google_id),
@@ -611,15 +636,17 @@ def select_mode():
     return render_template('modes.html')
 
 
+MODEL_NAMES = {m['id']: m['name'] for m in ALL_COURT_MODELS}
+
+
 @app.route('/classic_court/select_model', methods=["GET", "POST"])
 @login_required
 def select_models():
     if request.method == "POST":
-        session['classic_court'] = {
-            'prosecutor': request.form.get('prosecutor'),
-            'advocate': request.form.get('advocate'),
-            'judge': request.form.get('judge'),
-        }
+        chosen = {role: request.form.get(role) for role in ('prosecutor', 'advocate', 'judge')}
+        if not all(model in MODEL_NAMES for model in chosen.values()):
+            return redirect('/classic_court/select_model')
+        session['classic_court'] = chosen
         return redirect('/classic_court/select_prompt_version')
     return render_template('select_models.html', models=COURT_MODELS, roles=CLASSIC_COURT_ROLES)
 
@@ -654,8 +681,13 @@ def select_prompt_version():
 @app.route('/classic_court/select_topic', methods=["GET", "POST"])
 @login_required
 def select_topic():
-    court_data = session.get('classic_court', {})
-    prompt_version = court_data.get('prompt_version', 'MEDIUM')
+    # Копия: текст дела хранится в базе, в cookie сессии (4 КБ) он не помещается
+    court_data = dict(session.get('classic_court', {}))
+    if not all(court_data.get(role) in MODEL_NAMES for role in ('prosecutor', 'advocate', 'judge')):
+        return redirect('/classic_court/select_model')
+    prompt_version = court_data.get('prompt_version')
+    if prompt_version not in court_game.VERSION_LIMITS:
+        prompt_version = 'MEDIUM'
 
     if request.method == "POST":
         court_data['topic'] = request.form.get('topic')
@@ -667,18 +699,52 @@ def select_topic():
             court_data['evidence'] = request.form.getlist('evidence[]')
             court_data['witnesses'] = request.form.getlist('witnesses[]')
             court_data['circumstances'] = request.form.get('circumstances')
+            full_about_court = f'''Тема дела: {court_data['topic']}, Описание дела: {court_data['full_description']}, 
+            Обвиняемый: {court_data['defendant']}, Преступление: {court_data['crime']}, Улики: {court_data['evidence']}, 
+            Свидетели: {court_data['witnesses']}, Дополнительные обстоятельства: {court_data['circumstances']}'''
+            check = check_topic(full_about_court)
 
         elif prompt_version == 'MEDIUM':
             court_data['medium_description'] = request.form.get('medium_description')
             court_data['medium_context'] = request.form.get('medium_context')
+            full_about_court = f'''Тема дела: {court_data['topic']}, Описание дела: {court_data['medium_description']}, 
+            Дополнительный контекст: {court_data['medium_context']}'''
+            check = check_topic(full_about_court)
 
         else:  # COMPACT
             court_data['compact_description'] = request.form.get('compact_description')
             court_data['compact_tags'] = request.form.get('compact_tags')
+            full_about_court = f'''Тема дела: {court_data['topic']}, Описание дела: {court_data['compact_description']}, 
+                        Теги (необязательно): {court_data['compact_tags']}'''
+            check = check_topic(full_about_court)
 
-        session['classic_court'] = court_data
+        allowed, reason, clean_topic = check
 
-        return redirect('/classic_court/ready')
+        if not allowed:
+            # Возвращаем форму заполненной и показываем причину отказа
+            return render_template(
+                'select_topic.html',
+                prompt_version=prompt_version,
+                topic_error=reason,
+                form=request.form,
+            )
+
+        chars = court_data.get('personalities') or {}
+        ses = db_session.create_session()
+        process = CourtProcess(
+            user_id=session['user_id'],
+            topic=(court_data['topic'] or 'Без названия').strip()[:200],
+            # Нейтральная формулировка от фильтра — её подставляем в промпты агентов
+            case_text=clean_topic,
+            prompt_version=prompt_version,
+            **{f'{role}_model': court_data[role] for role in court_game.ROLE_NAMES},
+            **{f'{role}_personality': chars.get(role) for role in court_game.ROLE_NAMES},
+        )
+        ses.add(process)
+        ses.commit()
+        process_id = process.id
+        ses.close()
+        return redirect(f'/classic_court/process/{process_id}')
 
     return render_template(
         'select_topic.html',
@@ -706,6 +772,151 @@ def generate_topic():
     topic = random.choice(topics_list)
 
     return {'topic': topic}
+
+
+def load_process(ses, process_id):
+    """Процесс, только если он принадлежит текущему игроку."""
+    return ses.query(CourtProcess).filter(
+        CourtProcess.id == process_id,
+        CourtProcess.user_id == session['user_id'],
+    ).first()
+
+
+def process_state(process):
+    """Всё, что странице суда нужно знать о ходе процесса."""
+    messages = process.messages
+    return {
+        'next': court_game.next_step(process, messages),
+        'can_ask_judge': court_game.can_ask_judge(process, messages),
+        'tokens': court_game.tokens_used(messages),
+        'limit': court_game.VERSION_LIMITS[process.prompt_version]['limit'],
+        'prediction': process.prediction,
+        'winner': process.winner,
+        'models': {role: MODEL_NAMES.get(getattr(process, f'{role}_model'), 'Модель снята')
+                   for role in court_game.ROLE_NAMES},
+        'messages': [{'role': m.role, 'kind': m.kind, 'text': m.text} for m in messages],
+    }
+
+
+@app.route('/classic_court/process/<int:process_id>')
+@login_required
+def chat_classic_court(process_id):
+    ses = db_session.create_session()
+    try:
+        process = load_process(ses, process_id)
+        if not process:
+            return redirect('/select_mode')
+        return render_template(
+            'chat_classic_court.html',
+            process=process,
+            state=process_state(process),
+            models=COURT_MODELS,
+            points=POINTS_PER_WIN,
+        )
+    finally:
+        ses.close()
+
+
+@app.route('/classic_court/process/<int:process_id>/start', methods=['POST'])
+@login_required
+def start_process(process_id):
+    """Прогноз игрока фиксируется до первой реплики, потом его не поменять."""
+    prediction = request.form.get('prediction')
+    ses = db_session.create_session()
+    try:
+        process = load_process(ses, process_id)
+        if not process:
+            return {'error': 'Процесс не найден'}, 404
+        if not process.messages:
+            process.prediction = prediction if prediction in ('prosecutor', 'advocate') else None
+            process.messages.append(CourtMessage(
+                position=0, role='judge', kind='opening',
+                text=court_game.opening_text(process.topic)))
+            ses.commit()
+        return process_state(process)
+    except IntegrityError:
+        ses.rollback()
+        return {'error': 'Заседание уже открыто в другой вкладке'}, 409
+    finally:
+        ses.close()
+
+
+@app.route('/classic_court/process/<int:process_id>/model', methods=['POST'])
+@login_required
+def replace_model(process_id):
+    """Замена участника, если его модель перестала отвечать."""
+    role, model = request.form.get('role'), request.form.get('model')
+    if role not in court_game.ROLE_NAMES or model not in {m['id'] for m in COURT_MODELS}:
+        return {'error': 'Такую модель назначить нельзя'}, 400
+    ses = db_session.create_session()
+    try:
+        process = load_process(ses, process_id)
+        if not process or process.winner:
+            return {'error': 'Процесс не найден или уже завершён'}, 404
+        setattr(process, f'{role}_model', model)
+        ses.commit()
+        return process_state(process)
+    finally:
+        ses.close()
+
+
+@app.route('/classic_court/process/<int:process_id>/step', methods=['POST'])
+@login_required
+def process_step(process_id):
+    """Один ход суда. action: next — следующая реплика, judge — спросить судью,
+    continue / verdict — ответ игрока на предложение судьи закончить."""
+    action = request.form.get('action', 'next')
+    ses = db_session.create_session()
+    # Объекты должны пережить commit: пока модель думает, транзакцию не держим
+    ses.expire_on_commit = False
+    try:
+        process = load_process(ses, process_id)
+        if not process:
+            return {'error': 'Процесс не найден'}, 404
+        messages = list(process.messages)
+        step = court_game.next_step(process, messages)
+
+        if action == 'continue' and step == 'decision':
+            messages[-1].propose = False
+            ses.commit()
+            return process_state(process)
+        if action == 'verdict' and step == 'decision':
+            step = 'verdict'
+        elif action == 'judge' and court_game.can_ask_judge(process, messages):
+            step = 'judge'
+        elif action != 'next' or step in ('start', 'decision', 'done'):
+            return {'error': 'Сейчас это действие недоступно'}, 409
+        ses.commit()
+
+        propose = False
+        winner = None
+        role = step if step in ('prosecutor', 'advocate') else 'judge'
+        try:
+            if step == 'verdict':
+                kind = 'verdict'
+                text, winner = court_game.make_verdict(process, messages)
+            elif step == 'judge':
+                kind = 'remark'
+                text, propose = court_game.make_remark(process, messages)
+            else:
+                kind = 'speech'
+                text = court_game.make_speech(process, messages, role)
+        except ModelError as e:
+            app.logger.warning(f"Процесс {process_id}, {role}: {e} ({e.__cause__})")
+            return {'error': str(e), 'role': role}, 502
+
+        process.messages.append(CourtMessage(
+            position=len(messages), role=role, kind=kind, text=text,
+            tokens=court_game.count_tokens(text), propose=propose))
+        if winner:
+            process.winner = winner
+        ses.commit()
+        return process_state(process)
+    except IntegrityError:
+        ses.rollback()
+        return {'error': 'Процесс уже продвинулся в другой вкладке. Обновите страницу.'}, 409
+    finally:
+        ses.close()
 
 
 if __name__ == "__main__":

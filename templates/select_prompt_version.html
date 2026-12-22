@@ -1,155 +1,125 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
+
 {% block title %}Настройка суда — BinaryClash{% endblock %}
 
 {% block content %}
+<section class="wrap page">
+    <header class="page-head">
+        <span class="kicker" data-reveal>Классический суд <i>/</i> шаг <b>2</b> из 3</span>
+        <h1 class="page-title" data-reveal style="--i:1">Протокол и&nbsp;<em>характеры</em></h1>
+        <p class="page-lede" data-reveal style="--i:2">Выберите глубину аргументации и&nbsp;задайте манеру речи каждой стороне.</p>
+    </header>
 
-<div class="sp-page">
-    <div class="sp-hero">
-        <div class="sp-hero-badge">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-            Настройка
-        </div>
-        <h1 class="sp-title">Версия промпта и характеры</h1>
-        <p class="sp-subtitle">Выберите качество аргументов и задайте стиль каждой роли</p>
-    </div>
+    <form method="post">
+        <div class="block">
+            <header class="sect-head" data-reveal>
+                <span class="sect-head__num">§ 1</span>
+                <h2>Версия протокола</h2>
+                <span class="kicker sect-head__aside">глубина аргументов и расход токенов</span>
+            </header>
 
-    <form method="post" class="sp-form">
-
-        <!-- ВЕРСИЯ ПРОМПТА -->
-        <div class="sp-section">
-            <h2 class="sp-section-title">Версия промпта</h2>
-            <p class="sp-section-desc">Определяет глубину аргументации и расход токенов</p>
-            <div class="sp-version-grid">
+            <div class="opt-grid" data-reveal="paper">
                 {% for v in versions %}
-                <label class="sp-version-card {% if loop.first %}selected{% endif %}">
+                {% set parts = v.name.split(' — ') %}
+                {% set top = (v.tokens.split('-')|last)|int %}
+                <label class="opt-card{% if loop.first %} is-selected{% endif %}">
                     <input type="radio" name="prompt_version" value="{{ v.key }}" {% if loop.first %}checked{% endif %}>
-                    <div class="sp-version-name">{{ v.name }}</div>
-                    <div class="sp-version-tokens">~{{ v.tokens }} токенов</div>
-                    <div class="sp-version-desc">{{ v.desc }}</div>
-                    <div class="sp-version-tags">
-                        {% for tag in v.tags %}
-                        <span class="sp-version-tag">{{ tag }}</span>
-                        {% endfor %}
-                    </div>
+                    <span class="opt-card__head">
+                        <span class="opt-card__key">{{ parts[0] }}</span>
+                        <span class="opt-card__box" data-hand="tick" aria-hidden="true"></span>
+                    </span>
+                    <span class="opt-card__name">{{ parts[1] if parts|length > 1 else v.desc }}</span>
+                    <span class="gauge">
+                        <span class="gauge__label">~{{ v.tokens }} токенов</span>
+                        <span class="gauge__bar" aria-hidden="true"><span style="--w: {{ [6, (top / 40)|round|int]|max }}%"></span></span>
+                    </span>
+                    <span class="opt-card__desc">{{ v.desc }}</span>
+                    <span class="opt-card__tags">
+                        {% for tag in v.tags %}<span>{{ tag }}</span>{% endfor %}
+                    </span>
                 </label>
                 {% endfor %}
             </div>
         </div>
 
-        <!-- ХАРАКТЕРЫ -->
-        <div class="sp-section">
-            <h2 class="sp-section-title">Характеры ролей</h2>
-            <p class="sp-section-desc">Задайте стиль общения для каждой роли</p>
+        <div class="block">
+            <header class="sect-head" data-reveal>
+                <span class="sect-head__num">§ 2</span>
+                <h2>Характеры ролей</h2>
+                <span class="kicker sect-head__aside">манера речи каждой стороны</span>
+            </header>
 
-            <div class="sp-personality-grid">
-
-                <!-- Прокурор -->
-                <div class="sp-personality-group">
-                    <div class="sp-personality-header sp-personality-header--prosecutor">
-                        <span class="sp-personality-role">Прокурор</span>
-                        <span class="sp-personality-desc">Обвинение</span>
+            <div class="persona-grid">
+                {% for role in [
+                    {'key': 'prosecutor', 'name': 'Прокурор', 'side': 'Обвинение'},
+                    {'key': 'judge', 'name': 'Судья', 'side': 'Арбитр'},
+                    {'key': 'advocate', 'name': 'Адвокат', 'side': 'Защита'}
+                ] %}
+                <div class="persona persona--{{ role.key }}" data-reveal="paper" style="--i:{{ loop.index0 }}">
+                    <div class="persona__head">
+                        <span class="persona__role">{{ role.name }}</span>
+                        <span class="persona__side">{{ role.side }}</span>
                     </div>
-                    <div class="sp-personality-options">
-                        <select name="prosecutor_personality" class="sp-personality-select" data-role="prosecutor">
-                            <option value="none">Без характера</option>
-                            {% for p in personalities %}
-                            <option value="{{ p.id }}">{{ p.name }} — {{ p.description }}</option>
-                            {% endfor %}
-                        </select>
-                        <div class="sp-personality-preview" id="preview_prosecutor">
-                            <span class="sp-preview-empty">Выберите характер</span>
+                    <div class="field">
+                        <label class="field__label" for="sel_{{ role.key }}">Характер</label>
+                        <div class="field__control">
+                            <select name="{{ role.key }}_personality" id="sel_{{ role.key }}" class="select" data-role="{{ role.key }}">
+                                <option value="none">Без характера</option>
+                                {% for p in personalities %}
+                                <option value="{{ p.id }}">{{ p.name }} — {{ p.description }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                     </div>
-                </div>
-
-                <!-- Адвокат -->
-                <div class="sp-personality-group">
-                    <div class="sp-personality-header sp-personality-header--defense">
-                        <span class="sp-personality-role">Адвокат</span>
-                        <span class="sp-personality-desc">Защита</span>
-                    </div>
-                    <div class="sp-personality-options">
-                        <select name="advocate_personality" class="sp-personality-select" data-role="advocate">
-                            <option value="none">Без характера</option>
-                            {% for p in personalities %}
-                            <option value="{{ p.id }}">{{ p.name }} — {{ p.description }}</option>
-                            {% endfor %}
-                        </select>
-                        <div class="sp-personality-preview" id="preview_advocate">
-                            <span class="sp-preview-empty">Выберите характер</span>
-                        </div>
+                    <div class="persona__preview" id="preview_{{ role.key }}">
+                        <span class="persona__empty">Характер не выбран&nbsp;— сторона говорит нейтрально.</span>
                     </div>
                 </div>
-
-                <!-- Судья -->
-                <div class="sp-personality-group">
-                    <div class="sp-personality-header sp-personality-header--judge">
-                        <span class="sp-personality-role">Судья</span>
-                        <span class="sp-personality-desc">Арбитр</span>
-                    </div>
-                    <div class="sp-personality-options">
-                        <select name="judge_personality" class="sp-personality-select" data-role="judge">
-                            <option value="none">Без характера</option>
-                            {% for p in personalities %}
-                            <option value="{{ p.id }}">{{ p.name }} — {{ p.description }}</option>
-                            {% endfor %}
-                        </select>
-                        <div class="sp-personality-preview" id="preview_judge">
-                            <span class="sp-preview-empty">Выберите характер</span>
-                        </div>
-                    </div>
-                </div>
-
+                {% endfor %}
             </div>
         </div>
 
-        <!-- КНОПКИ -->
-        <div class="sp-actions">
-            <a href="/classic_court/select_model" class="sp-back">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-                Назад
-            </a>
-            <button type="submit" class="sp-start">
-                Далее
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </button>
+        <div class="form-actions">
+            <a href="/classic_court/select_model" class="btn-text">{{ ui.arrow_back() }} Назад к составу</a>
+            <button type="submit" class="btn">Далее {{ ui.arrow() }}</button>
         </div>
     </form>
-</div>
+</section>
 
 <script>
-    // Предпросмотр характера
+    // Предпросмотр характера: печатается как на машинке
     const personalities = {{ personalities|tojson }};
 
-    document.querySelectorAll('.sp-personality-select').forEach(select => {
+    document.querySelectorAll('.persona .select').forEach(select => {
         select.addEventListener('change', function() {
-            const role = this.dataset.role;
-            const preview = document.getElementById('preview_' + role);
-            const selectedId = this.value;
+            const preview = document.getElementById('preview_' + this.dataset.role);
+            const personality = personalities.find(p => p.id === this.value);
 
-            if (selectedId === 'none') {
-                preview.innerHTML = '<span class="sp-preview-empty">Без характера</span>';
+            preview.innerHTML = '';
+            if (!personality) {
+                const empty = document.createElement('span');
+                empty.className = 'persona__empty';
+                empty.textContent = 'Характер не выбран — сторона говорит нейтрально.';
+                preview.appendChild(empty);
                 return;
             }
 
-            const personality = personalities.find(p => p.id === selectedId);
-            if (personality) {
-                preview.innerHTML = `
-                    <span class="sp-preview-text">${personality.prompt.length > 120 ? personality.prompt.substring(0, 120) + '...' : personality.prompt}</span>
-                    <span class="sp-preview-name">— ${personality.name}</span>
-                `;
-            }
+            const text = document.createElement('span');
+            const sig = document.createElement('span');
+            sig.className = 'persona__sig';
+            preview.appendChild(text);
+            preview.appendChild(sig);
+            const quote = personality.prompt.length > 140 ? personality.prompt.substring(0, 140) + '…' : personality.prompt;
+            BC.type(text, '«' + quote + '»', 12).then(() => { sig.textContent = '— ' + personality.name; });
         });
     });
 
     // Выбор версии
-    document.querySelectorAll('.sp-version-card').forEach(card => {
-        card.addEventListener('click', function() {
-            document.querySelectorAll('.sp-version-card').forEach(c => c.classList.remove('selected'));
-            this.classList.add('selected');
-            this.querySelector('input[type="radio"]').checked = true;
+    document.querySelectorAll('.opt-card').forEach(card => {
+        card.querySelector('input').addEventListener('change', function() {
+            document.querySelectorAll('.opt-card').forEach(c => c.classList.toggle('is-selected', c === card));
         });
     });
 </script>
-
 {% endblock %}

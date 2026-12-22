@@ -1,154 +1,137 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
+
 {% block title %}Состав суда — BinaryClash{% endblock %}
 
 {% block content %}
+{% set seat_label = {'prosecutor': 'Сторона обвинения', 'advocate': 'Сторона защиты', 'judge': 'Председательствующий'} %}
+{% set seat_letter = {'prosecutor': 'П', 'advocate': 'А', 'judge': 'С'} %}
 
-<div class="sm-page">
-    <div class="sm-hero">
-        <div class="sm-hero-badge">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V10M18 21V10M4 10l8-6 8 6M9 21v-5h6v5"/></svg>
-            Классический суд
+<section class="wrap page">
+    <header class="page-head">
+        <span class="kicker" data-reveal>Классический суд <i>/</i> шаг <b>1</b> из 3</span>
+        <h1 class="page-title" data-reveal style="--i:1">Соберите <em>состав</em> суда</h1>
+        <p class="page-lede" data-reveal style="--i:2">Назначьте нейросеть на каждую роль. Выберите место в зале, затем карточку модели из картотеки&nbsp;— на неё ляжет печать.</p>
+    </header>
+
+    <div class="bench" data-reveal style="--i:3">
+        {% for role in roles %}
+        <button type="button" class="seat seat--{{ role.key }}{% if loop.first %} is-active{% endif %}" data-role="{{ role.key }}" data-hand="circle">
+            <span class="seat__seal" aria-hidden="true">{{ seat_letter.get(role.key, role.name[0]) }}</span>
+            <span class="seat__label">{{ seat_label.get(role.key, 'Участник') }}</span>
+            <span class="seat__role">{{ role.name }}</span>
+            <span class="seat__model">Модель не назначена</span>
+        </button>
+        {% endfor %}
+    </div>
+
+    <div class="tally" data-reveal style="--i:4">
+        <span class="tally__text">Назначено <b id="smCount">0</b> из 3 мест</span>
+        <div class="tally__bar" aria-hidden="true"><span id="smBar"></span></div>
+    </div>
+
+    <div class="filters" data-reveal>
+        <div class="field">
+            <label class="field__label" for="filterSpeed">Скорость</label>
+            <div class="field__control">
+                <select id="filterSpeed" class="select">
+                    <option value="all">Любая</option>
+                    <option value="instant">Мгновенно</option>
+                    <option value="fast">Быстро</option>
+                    <option value="mid">Средне</option>
+                </select>
+            </div>
         </div>
-        <h1 class="sm-title">Соберите состав суда</h1>
-        <p class="sm-subtitle">Назначьте нейросеть на каждую роль. Выберите роль, затем кликните по модели — она займёт своё место в зале.</p>
+        <div class="field">
+            <label class="field__label" for="filterStrength">Сила</label>
+            <div class="field__control">
+                <select id="filterStrength" class="select">
+                    <option value="all">Любая</option>
+                    <option value="5">5 из 5</option>
+                    <option value="4">4 из 5</option>
+                    <option value="3">3 из 5</option>
+                    <option value="2">2 из 5</option>
+                </select>
+            </div>
+        </div>
+        <div class="field">
+            <label class="field__label" for="filterService">Сервис</label>
+            <div class="field__control">
+                <select id="filterService" class="select">
+                    <option value="all">Все</option>
+                    {% set services = [] %}
+                    {% for m in models %}
+                        {% if m.service not in services %}{% set _ = services.append(m.service) %}{% endif %}
+                    {% endfor %}
+                    {% for s in services|sort %}<option value="{{ s|lower }}">{{ s }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="field">
+            <label class="field__label" for="filterTokens">Расход токенов</label>
+            <div class="field__control">
+                <select id="filterTokens" class="select">
+                    <option value="all">Любой</option>
+                    <option value="экономная">Экономный</option>
+                    <option value="средняя">Средний</option>
+                    <option value="затратная">Затратный</option>
+                </select>
+            </div>
+        </div>
+        <button type="button" class="btn-text" onclick="resetFilters()">
+            <svg class="spin-on-hover" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            Сбросить
+        </button>
     </div>
 
-    <div class="sm-layout">
-        <!-- Роли -->
-        <aside class="sm-roles">
-            {% for role in roles %}
-            <button type="button" class="sm-role sm-role--{{ role.accent }}{% if loop.first %} is-active{% endif %}"
-                    data-role="{{ role.key }}">
-                <div class="sm-role__icon">
-                    {% if role.key == 'prosecutor' %}
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2M9 4v14M5 18h8M14.5 9.5l6-6M17 3h4v4M13 13l4 4M21 13v6a1 1 0 0 1-1 1h-6"/></svg>
-                    {% elif role.key == 'advocate' %}
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-                    {% else %}
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M5 7h14M6 7l-3 6a4 4 0 0 0 6 0L6 7zM18 7l-3 6a4 4 0 0 0 6 0l-3-6z"/></svg>
-                    {% endif %}
-                </div>
-                <div class="sm-role__body">
-                    <span class="sm-role__label">{{ role.name }}</span>
-                    <span class="sm-role__assigned" data-empty="Модель не выбрана">Модель не выбрана</span>
-                </div>
-                <div class="sm-role__check">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                </div>
-            </button>
-            {% endfor %}
-            <div class="sm-progress">
-                <span class="sm-progress__count"><b id="smCount">0</b> из 3 ролей назначено</span>
-                <div class="sm-progress__bar"><span id="smBar"></span></div>
-            </div>
-        </aside>
-
-        <!-- Галерея моделей -->
-        <section class="sm-gallery">
-            <div class="sm-gallery__head">
-                <span class="sm-gallery__hint" id="smHint">Выбираем модель для роли: <b>Прокурор</b></span>
-                <div class="sm-gallery__controls">
-                    <span class="sm-gallery__total" id="smTotal">{{ models|length }} моделей</span>
-                </div>
-            </div>
-
-            <!-- ФИЛЬТРЫ -->
-            <div class="sm-filters">
-                <div class="sm-filter-group">
-                    <label class="sm-filter-label">⚡ Скорость</label>
-                    <select id="filterSpeed" class="sm-filter-select">
-                        <option value="all">Все</option>
-                        <option value="instant">Мгновенно</option>
-                        <option value="fast">Быстро</option>
-                        <option value="mid">Средне</option>
-                    </select>
-                </div>
-                <div class="sm-filter-group">
-                    <label class="sm-filter-label">⭐ Мощность</label>
-                    <select id="filterStrength" class="sm-filter-select">
-                        <option value="all">Все</option>
-                        <option value="5">5 ★</option>
-                        <option value="4">4 ★</option>
-                        <option value="3">3 ★</option>
-                        <option value="2">2 ★</option>
-                    </select>
-                </div>
-                <div class="sm-filter-group">
-                    <label class="sm-filter-label">🏷️ Сервис</label>
-                    <select id="filterService" class="sm-filter-select">
-                        <option value="all">Все</option>
-                        {% set services = [] %}
-                        {% for m in models %}
-                            {% if m.service not in services %} {% set _ = services.append(m.service) %} {% endif %}
-                        {% endfor %}
-                        {% for s in services|sort %}<option value="{{ s|lower }}">{{ s }}</option>{% endfor %}
-                    </select>
-                </div>
-                <div class="sm-filter-group">
-                    <label class="sm-filter-label">💰 Затратность</label>
-                    <select id="filterTokens" class="sm-filter-select">
-                        <option value="all">Все</option>
-                        <option value="экономная">Экономная</option>
-                        <option value="средняя">Средняя</option>
-                        <option value="затратная">Затратная</option>
-                    </select>
-                </div>
-                <!-- Кнопка сброса -->
-                <button type="button" class="sm-reset-btn" onclick="resetFilters()">
-                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                    Сбросить
-                </button>
-            </div>
-
-            <!-- КАРТОЧКИ МОДЕЛЕЙ -->
-            <div class="sm-grid" id="smGrid">
-                {% for m in models %}
-                <button type="button" class="sm-model" data-id="{{ m.id }}" data-name="{{ m.name }}"
-                        data-strength="{{ m.strength }}" data-service="{{ m.service|lower }}"
-                        data-speed="{{ m.speed_cls }}" data-tokens="{{ m.tokens|lower|replace(' ', '_')|replace('ё', 'е') }}">
-                    <div class="sm-model__badges" aria-hidden="true"></div>
-                    <div class="sm-model__top">
-                        <span class="sm-model__name">{{ m.name }}</span>
-                        <span class="sm-service sm-service--{{ m.service|lower }}">{{ m.service }}</span>
-                    </div>
-                    <div class="sm-model__meta">
-                        <span class="sm-stars" title="Сила модели">
-                            {% for i in range(5) %}<i class="{% if i < m.strength %}on{% endif %}"></i>{% endfor %}
-                        </span>
-                        <span class="sm-chip sm-chip--{{ m.speed_cls }}">{{ m.speed }}</span>
-                        <span class="sm-chip sm-chip--tokens-{{ m.tokens|lower|replace(' ', '_')|replace('ё', 'е') }}">
-                            {{ m.tokens }}
-                        </span>
-                    </div>
-                </button>
-                {% endfor %}
-            </div>
-
-            <div class="sm-empty" id="smEmpty" style="display:none;">
-                <span>🔍</span>
-                <p>Нет моделей, соответствующих выбранным фильтрам</p>
-                <button type="button" class="sm-empty-reset" onclick="resetFilters()">Сбросить фильтры</button>
-            </div>
-        </section>
+    <div class="gallery-head">
+        <p class="gallery-head__hint" id="smHint">Подбираем модель на место: <b>Прокурор</b></p>
+        <span class="kicker" id="smTotal">{{ models|length }} моделей</span>
     </div>
 
-    <!-- Панель запуска -->
-    <form class="sm-launch" method="post" id="smForm">
+    <div class="cat-grid" id="smGrid">
+        {% for m in models %}
+        {% set tok = m.tokens|lower|replace(' ', '_')|replace('ё', 'е') %}
+        <button type="button" class="card-cat" data-id="{{ m.id }}" data-name="{{ m.name }}"
+                data-strength="{{ m.strength }}" data-service="{{ m.service|lower }}"
+                data-speed="{{ m.speed_cls }}" data-tokens="{{ tok }}">
+            <span class="card-cat__top"><span>№&nbsp;{{ '%02d'|format(loop.index) }}</span><span>{{ m.service }}</span></span>
+            <span class="card-cat__name">{{ m.name }}</span>
+            <span class="card-cat__row">
+                <span class="k">Сила</span>
+                <span class="pips" title="Сила модели: {{ m.strength }} из 5">{% for i in range(5) %}<i class="{% if i < m.strength %}on{% endif %}"></i>{% endfor %}</span>
+            </span>
+            <span class="card-cat__row"><span class="k">Скорость</span><span>{{ m.speed }}</span></span>
+            <span class="card-cat__row"><span class="k">Расход</span><span>{{ m.tokens }}</span></span>
+            <span class="card-cat__stamps" aria-hidden="true"></span>
+        </button>
+        {% endfor %}
+    </div>
+
+    <div class="empty" id="smEmpty" style="display:none;">
+        <p>В картотеке нет моделей под такие условия.</p>
+        <button type="button" class="btn btn--ghost btn--sm" onclick="resetFilters()">Сбросить фильтры</button>
+    </div>
+
+    <form class="launch" method="post" id="smForm">
         <input type="hidden" name="prosecutor" id="inpProsecutor">
         <input type="hidden" name="advocate" id="inpAdvocate">
         <input type="hidden" name="judge" id="inpJudge">
-        <div class="sm-launch__summary" id="smSummary"></div>
-        <button type="submit" class="sm-start" id="smStart" disabled>
-            Далее <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </button>
+        <div class="launch__summary" id="smSummary">
+            <span><b class="p">П</b> — не назначен</span>
+            <span><b class="a">А</b> — не назначен</span>
+            <span><b class="s">С</b> — не назначен</span>
+        </div>
+        <button type="submit" class="btn" id="smStart" disabled>Далее {{ ui.arrow() }}</button>
     </form>
-</div>
+</section>
 
 <script>
 (function() {
     var roleOrder = ['prosecutor', 'advocate', 'judge'];
     var roleNames = { prosecutor: 'Прокурор', advocate: 'Адвокат', judge: 'Судья' };
     var roleShort = { prosecutor: 'П', advocate: 'А', judge: 'С' };
+    var roleCls = { prosecutor: 'p', advocate: 'a', judge: 's' };
     var state = { prosecutor: null, advocate: null, judge: null };
     var active = 'prosecutor';
 
@@ -157,8 +140,9 @@
         advocate: document.getElementById('inpAdvocate'),
         judge: document.getElementById('inpJudge')
     };
-    
-    document.querySelectorAll('.sm-role').forEach(function(el) {
+    var cards = document.querySelectorAll('.card-cat');
+
+    document.querySelectorAll('.seat').forEach(function(el) {
         roleEls[el.dataset.role] = el;
         el.addEventListener('click', function() { setActive(el.dataset.role); });
     });
@@ -170,20 +154,26 @@
         tokens: document.getElementById('filterTokens')
     };
 
+    function plural(n) {
+        var m10 = n % 10, m100 = n % 100;
+        if (m10 === 1 && m100 !== 11) return 'модель';
+        if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return 'модели';
+        return 'моделей';
+    }
+
     function filterModels() {
         var visible = 0;
-        document.querySelectorAll('.sm-model').forEach(function(card) {
+        cards.forEach(function(card) {
             var show = true;
             if (filters.speed.value !== 'all' && card.dataset.speed !== filters.speed.value) show = false;
             if (filters.strength.value !== 'all' && card.dataset.strength !== filters.strength.value) show = false;
             if (filters.service.value !== 'all' && card.dataset.service !== filters.service.value) show = false;
             if (filters.tokens.value !== 'all' && card.dataset.tokens !== filters.tokens.value) show = false;
-            
             card.style.display = show ? '' : 'none';
             if (show) visible++;
         });
-        document.getElementById('smEmpty').style.display = visible === 0 ? 'block' : 'none';
-        document.getElementById('smTotal').textContent = visible + ' моделей';
+        document.getElementById('smEmpty').style.display = visible === 0 ? 'grid' : 'none';
+        document.getElementById('smTotal').textContent = visible + ' ' + plural(visible);
     }
 
     Object.values(filters).forEach(function(el) { el.addEventListener('change', filterModels); });
@@ -196,33 +186,47 @@
     function setActive(role) {
         active = role;
         Object.keys(roleEls).forEach(function(k) { roleEls[k].classList.toggle('is-active', k === role); });
-        document.getElementById('smHint').innerHTML = 'Выбираем модель для роли: <b>' + roleNames[role] + '</b>';
-        refreshBadges();
+        document.getElementById('smHint').innerHTML = 'Подбираем модель на место: <b>' + roleNames[role] + '</b>';
     }
 
-    function refreshBadges() {
-        document.querySelectorAll('.sm-model').forEach(function(card) {
-            var badges = card.querySelector('.sm-model__badges');
-            badges.innerHTML = '';
+    // Печати на карточках: добавляем только новые, чтобы старые не «шлёпались» заново
+    function refreshStamps() {
+        cards.forEach(function(card) {
+            var box = card.querySelector('.card-cat__stamps');
+            var picked = false;
             roleOrder.forEach(function(role) {
-                if (state[role] && state[role].id === card.dataset.id) {
-                    var b = document.createElement('span');
-                    b.className = 'sm-rb sm-rb--' + role;
-                    b.textContent = roleShort[role];
-                    badges.appendChild(b);
+                var has = state[role] && state[role].id === card.dataset.id;
+                var el = box.querySelector('.rb--' + role);
+                if (has && !el) {
+                    el = document.createElement('span');
+                    el.className = 'rb rb--' + role;
+                    el.textContent = roleShort[role];
+                    box.appendChild(el);
+                } else if (!has && el) {
+                    el.remove();
                 }
+                if (has) picked = true;
             });
+            card.classList.toggle('is-picked', picked);
         });
     }
 
-    document.querySelectorAll('.sm-model').forEach(function(card) {
+    function refreshSummary() {
+        var html = roleOrder.map(function(r) {
+            var name = state[r] ? state[r].name : 'не назначен';
+            return '<span><b class="' + roleCls[r] + '">' + roleShort[r] + '</b> — ' + name.replace(/</g, '&lt;') + '</span>';
+        }).join('');
+        document.getElementById('smSummary').innerHTML = html;
+    }
+
+    cards.forEach(function(card) {
         card.addEventListener('click', function() {
             state[active] = { id: card.dataset.id, name: card.dataset.name };
             var count = 0;
             roleOrder.forEach(function(r) {
                 var el = roleEls[r];
                 if (state[r]) {
-                    el.querySelector('.sm-role__assigned').textContent = state[r].name;
+                    el.querySelector('.seat__model').textContent = state[r].name;
                     el.classList.add('is-filled');
                     inputEls[r].value = state[r].id;
                     count++;
@@ -231,10 +235,11 @@
             document.getElementById('smCount').textContent = count;
             document.getElementById('smBar').style.width = (count / 3 * 100) + '%';
             document.getElementById('smStart').disabled = (count < 3);
-            
+            refreshStamps();
+            refreshSummary();
+
             var next = roleOrder.find(function(r) { return !state[r]; });
             if (next) setActive(next);
-            else refreshBadges();
         });
     });
 })();

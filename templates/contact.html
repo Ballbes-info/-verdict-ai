@@ -3,39 +3,42 @@
 {% block title %}Контакты — BinaryClash{% endblock %}
 
 {% block content %}
-<div class="contact-container">
-    <div class="welcome-right contact-card">
-        <div class="auth-form">
-            <h2>КАНЦЕЛЯРИЯ СУДА</h2>
-            <div class="quote-line contact-spacer"></div>
+<section class="wrap page office">
+    <header class="page-head">
+        <span class="kicker" data-reveal>Приёмная <i>/</i> входящая корреспонденция</span>
+        <h1 class="page-title" data-reveal style="--i:1">Канцелярия <em>суда</em></h1>
+        <p class="page-lede" data-reveal style="--i:2">Есть вопросы по работе платформы, нашли техническую ошибку в&nbsp;зале заседаний или хотите предложить новый режим игры? Свяжитесь с&nbsp;нами напрямую.</p>
+    </header>
 
-            <p class="contact-description">
-                Есть вопросы по работе платформы, нашли техническую ошибку в зале заседаний или хотите предложить новый режим игры? Свяжитесь с нами напрямую.
-            </p>
+    <div class="vcards">
+        <div data-reveal="paper" style="--i:0"><div class="vcard">
+            <span class="kicker">Электронная почта</span>
+            <a href="mailto:support@binaryclash.com" class="vcard__mail">support@binaryclash.com</a>
+            <span class="kicker">Вопросы и ошибки</span>
+            <span class="stamp stamp--round stamp--blue" style="--rot:-14deg">Вход.<small>№ 1</small></span>
+        </div></div>
 
-            <div class="contact-grid">
-                <!-- Блок поддержки -->
-                <div class="contact-block">
-                    <span class="contact-title">Электронная почта</span>
-                    <a href="mailto:support@binaryclash.com" class="contact-link contact-mail">support@binaryclash.com</a>
+        <div data-reveal="paper" style="--i:1"><div class="vcard">
+            <span class="kicker">Идеи и предложения</span>
+            <a href="mailto:idea@binaryclash.com" class="vcard__mail">idea@binaryclash.com</a>
+            <span class="kicker">Новые режимы и роли</span>
+            <span class="stamp stamp--round" style="--rot:10deg">Вход.<small>№ 2</small></span>
+        </div></div>
+
+        <div data-reveal="paper" style="--i:2"><div class="vcard">
+            <span class="kicker">Разработчики проекта</span>
+            <div class="vcard__people">
+                <div class="vcard__person">
+                    <b>Полянский Александр</b>
+                    <span>89104569461</span>
                 </div>
-
-                <!-- Блок сотрудничества -->
-                <div class="contact-block">
-                    <span class="contact-title">Идеи и предложения</span>
-                    <a href="mailto:idea@binaryclash.com" class="contact-link contact-mail">idea@binaryclash.com</a>
-                </div>
-
-                <!-- Блок разработчиков -->
-                <div class="contact-block">
-                    <span class="contact-title">Разработчики проекта</span>
-                    <div class="contact-team-list">
-                        <span class="contact-dev-name">Полянский Александр</span> — 89104569461<br>
-                        <span class="contact-dev-name">Хитриков Алексей</span> — 89014245502
-                    </div>
+                <div class="vcard__person">
+                    <b>Хитриков Алексей</b>
+                    <span>89014245502</span>
                 </div>
             </div>
-        </div>
+            <span class="stamp stamp--round stamp--ink" style="--rot:-6deg">Вход.<small>№ 3</small></span>
+        </div></div>
     </div>
-</div>
+</section>
 {% endblock %}

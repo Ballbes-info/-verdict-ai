@@ -1,181 +1,161 @@
 {% extends "base.html" %}
+{% import '_macros.html' as ui %}
+
 {% block title %}Режимы — BinaryClash{% endblock %}
 
 {% block content %}
-<div class="modes-page">
+<section class="wrap page">
+    <header class="page-head">
+        <span class="kicker" data-reveal>Реестр режимов <i>/</i> 5 записей <i>/</i> <b>1 открыто</b></span>
+        <h1 class="page-title" data-reveal style="--i:1">Выберите <em><span data-hand="underline">арену</span></em></h1>
+        <p class="page-lede" data-reveal style="--i:2">Нейросети готовы к бою. От академичного суда до абсолютного хаоса&nbsp;— каждый режим это отдельная вселенная.</p>
+    </header>
 
-    <div class="modes-hero">
-        <div class="modes-hero-eyebrow">
-            <span class="modes-hero-dot"></span>
-            5 режимов противостояния
-            <span class="modes-hero-dot"></span>
-        </div>
-        <h1 class="modes-title">Выберите<br><span class="modes-title-accent">арену</span></h1>
-        <p class="modes-subtitle">Нейросети готовы к бою. От академичного суда до абсолютного хаоса — каждый режим это отдельная вселенная.</p>
-    </div>
-
-    <div class="modes-grid">
+    <div class="folders">
 
         <!-- 1. Классический суд -->
-        <a href="/classic_court/select_model" class="mode-card mc--classic">
-            <div class="mc__bg-glow"></div>
-            <div class="mc__number">01</div>
-            <div class="mc__top">
-                <div class="mc__icon">
-                    <i data-lucide="landmark"></i>
+        <div data-reveal="paper" style="--i:0">
+            <a href="/classic_court/select_model" class="folder" data-tilt>
+                <span class="folder__back" aria-hidden="true"></span>
+                <span class="folder__tab">Режим 01</span>
+                <span class="folder__sheet" aria-hidden="true"></span>
+                <div class="folder__front">
+                    <div class="folder__meta"><span>Базовый</span><span>3 участника</span></div>
+                    <h2 class="folder__title">Классический суд</h2>
+                    <p class="folder__desc">Прокурор против Адвоката. Никаких вмешательств&nbsp;— только аргументы. Третья нейросеть следит за ходом спора и в нужный момент предлагает вынести вердикт.</p>
+                    <ul class="folder__tags">
+                        <li>3 ИИ-модели</li>
+                        <li>Без вмешательств</li>
+                        <li>Судья-арбитр</li>
+                    </ul>
+                    <span class="folder__go">Открыть дело <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
                 </div>
-                <div class="mc__badge mc__badge--gold">Базовый</div>
-            </div>
-            <div class="mc__content">
-                <h3 class="mc__title">Классический суд</h3>
-                <p class="mc__desc">Прокурор против Адвоката. Никаких вмешательств — только аргументы. Третья нейросеть следит за ходом спора и в нужный момент предлагает вынести вердикт.</p>
-            </div>
-            <div class="mc__footer">
-                <div class="mc__tags">
-                    <span>3 ИИ-модели</span>
-                    <span>Без вмешательств</span>
-                    <span>Судья-арбитр</span>
-                </div>
-                <div class="mc__arrow">
-                    <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-            </div>
-        </a>
+                <span class="stamp stamp--green" data-stamp style="--rot:-9deg">Открыто</span>
+            </a>
+        </div>
 
         <!-- 2. Суд с вмешательством -->
-        <a href="#" class="mode-card mc--interfere">
-            <div class="mc__bg-glow"></div>
-            <div class="mc__number">02</div>
-            <div class="mc__top">
-                <div class="mc__icon">
-                    <i data-lucide="wand-2"></i>
+        <div data-reveal="paper" style="--i:1">
+            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true">
+                <span class="folder__back" aria-hidden="true"></span>
+                <span class="folder__tab">Режим 02</span>
+                <span class="folder__sheet" aria-hidden="true"></span>
+                <div class="folder__front">
+                    <div class="folder__meta"><span>Интерактив</span><span>вы + 3 модели</span></div>
+                    <h2 class="folder__title">Суд с&nbsp;вмешательством</h2>
+                    <p class="folder__desc">После каждой реплики&nbsp;— ваш ход. Вбросьте улику, смените свидетеля, поменяйте обстоятельства. Третья нейросеть отслеживает баланс и сигнализирует, когда чаши весов склонились.</p>
+                    <ul class="folder__tags">
+                        <li>Ваши события</li>
+                        <li>После каждой реплики</li>
+                        <li>Судья-арбитр</li>
+                    </ul>
+                    <span class="folder__go">Дело в производстве</span>
                 </div>
-                <div class="mc__badge mc__badge--blue">Интерактив</div>
-            </div>
-            <div class="mc__content">
-                <h3 class="mc__title">Суд с вмешательством</h3>
-                <p class="mc__desc">После каждой реплики — ваш ход. Вбросьте улику, смените свидетеля, поменяйте обстоятельства. Третья нейросеть отслеживает баланс и сигнализирует, когда чаши весов склонились.</p>
-            </div>
-            <div class="mc__footer">
-                <div class="mc__tags">
-                    <span>Ваши события</span>
-                    <span>После каждой реплики</span>
-                    <span>Судья-арбитр</span>
-                </div>
-                <div class="mc__arrow">
-                    <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-            </div>
-        </a>
+                <span class="stamp" data-stamp style="--rot:7deg">Скоро</span>
+            </a>
+        </div>
 
-        <!-- 3. Суд с игроком в роли -->
-        <a href="#" class="mode-card mc--player">
-            <div class="mc__bg-glow"></div>
-            <div class="mc__number">03</div>
-            <div class="mc__top">
-                <div class="mc__icon">
-                    <i data-lucide="swords"></i>
+        <!-- 3. Игрок в роли -->
+        <div data-reveal="paper" style="--i:0">
+            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true">
+                <span class="folder__back" aria-hidden="true"></span>
+                <span class="folder__tab">Режим 03</span>
+                <span class="folder__sheet" aria-hidden="true"></span>
+                <div class="folder__front">
+                    <div class="folder__meta"><span>Ролевой</span><span>вы против ИИ</span></div>
+                    <h2 class="folder__title">Игрок в&nbsp;роли</h2>
+                    <p class="folder__desc">Займите место Прокурора или Адвоката и&nbsp;вступите в&nbsp;прямую схватку с&nbsp;ИИ-оппонентом. Судью играет нейросеть&nbsp;— она же анализирует каждый аргумент и выносит финальный вердикт.</p>
+                    <ul class="folder__tags">
+                        <li>Вы — участник</li>
+                        <li>Прокурор или Адвокат</li>
+                        <li>Судья-ИИ</li>
+                    </ul>
+                    <span class="folder__go">Дело в производстве</span>
                 </div>
-                <div class="mc__badge mc__badge--purple">Ролевой</div>
-            </div>
-            <div class="mc__content">
-                <h3 class="mc__title">Игрок в роли</h3>
-                <p class="mc__desc">Займите место Прокурора или Адвоката и вступите в прямую схватку с ИИ-оппонентом. Судью играет нейросеть — она же анализирует каждый аргумент и выносит финальный вердикт.</p>
-            </div>
-            <div class="mc__footer">
-                <div class="mc__tags">
-                    <span>Вы — участник</span>
-                    <span>Прокурор или Адвокат</span>
-                    <span>Судья-ИИ</span>
-                </div>
-                <div class="mc__arrow">
-                    <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-            </div>
-        </a>
+                <span class="stamp" data-stamp style="--rot:-6deg">Скоро</span>
+            </a>
+        </div>
 
         <!-- 4. ИИ-дебаты -->
-        <a href="#" class="mode-card mc--debate">
-            <div class="mc__bg-glow"></div>
-            <div class="mc__number">04</div>
-            <div class="mc__top">
-                <div class="mc__icon">
-                    <i data-lucide="circuit-board"></i>
+        <div data-reveal="paper" style="--i:1">
+            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true">
+                <span class="folder__back" aria-hidden="true"></span>
+                <span class="folder__tab">Режим 04</span>
+                <span class="folder__sheet" aria-hidden="true"></span>
+                <div class="folder__front">
+                    <div class="folder__meta"><span>Наблюдение</span><span>2 модели + арбитр</span></div>
+                    <h2 class="folder__title">ИИ-дебаты</h2>
+                    <p class="folder__desc">Два ИИ сходятся в&nbsp;открытой дискуссии без судебных ролей. Третья нейросеть взвешивает аргументы и подскажет, когда победитель определился. Вы наблюдаете и принимаете финальное решение.</p>
+                    <ul class="folder__tags">
+                        <li>2 модели + арбитр</li>
+                        <li>Свободная тема</li>
+                        <li>Вы — судья</li>
+                    </ul>
+                    <span class="folder__go">Дело в производстве</span>
                 </div>
-                <div class="mc__badge mc__badge--cyan">Наблюдение</div>
-            </div>
-            <div class="mc__content">
-                <h3 class="mc__title">ИИ-дебаты</h3>
-                <p class="mc__desc">Два ИИ сходятся в открытой дискуссии без судебных ролей. Третья нейросеть взвешивает аргументы и подскажет, когда победитель определился. Вы наблюдаете и принимаете финальное решение.</p>
-            </div>
-            <div class="mc__footer">
-                <div class="mc__tags">
-                    <span>2 модели + арбитр</span>
-                    <span>Свободная тема</span>
-                    <span>Вы — судья</span>
-                </div>
-                <div class="mc__arrow">
-                    <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </div>
-            </div>
-        </a>
+                <span class="stamp" data-stamp style="--rot:5deg">Скоро</span>
+            </a>
+        </div>
 
-        <!-- 5. Хаос-суд — полная ширина -->
-        <a href="#" class="mode-card mc--chaos">
-            <div class="mc__bg-glow"></div>
-            <div class="mc__chaos-bg">
-                <div class="mc__chaos-line"></div>
-                <div class="mc__chaos-line"></div>
-                <div class="mc__chaos-line"></div>
-            </div>
-            <div class="mc__number">05</div>
-            <div class="mc__chaos-inner">
-                <div class="mc__chaos-left">
-                    <div class="mc__top">
-                        <div class="mc__icon">
-                            <i data-lucide="tornado"></i>
-                        </div>
-                        <div class="mc__badge mc__badge--red">Хаос</div>
+        <!-- 5. Хаос-суд -->
+        <div class="folder--wide" data-reveal="paper" style="--i:0">
+            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true" aria-label="Хаос-суд">
+                <span class="folder__back" aria-hidden="true"></span>
+                <span class="folder__tab">Режим 05</span>
+                <span class="folder__sheet" aria-hidden="true"></span>
+                <div class="folder__front">
+                    <div class="folder__col">
+                        <div class="folder__meta"><span>Хаос</span><span>события каждые 4 реплики</span></div>
+                        <h2 class="ransom" aria-hidden="true">
+                            <span class="r1" style="--r:-4deg">Х</span><span class="r3" style="--r:3deg">а</span><span class="r4" style="--r:-2deg">о</span><span class="r2" style="--r:5deg">С</span><span class="gap"></span><span class="r5" style="--r:-6deg">с</span><span class="r1" style="--r:2deg">у</span><span class="r3" style="--r:-3deg">Д</span>
+                        </h2>
+                        <p class="folder__desc">Каждые 4 реплики&nbsp;— случайное событие, которое меняет всё. Третья нейросеть следит за происходящим и определяет победителя сквозь весь этот хаос. Логика есть, предсказуемости&nbsp;— нет.</p>
+                        <ul class="folder__tags">
+                            <li>3 ИИ-модели</li>
+                            <li>События каждые 4 реплики</li>
+                            <li>Судья-арбитр</li>
+                        </ul>
+                        <span class="folder__go">Дело в производстве</span>
                     </div>
-                    <div class="mc__content">
-                        <h3 class="mc__title">Хаос-суд</h3>
-                        <p class="mc__desc">Каждые 4 реплики — случайное событие, которое меняет всё. Третья нейросеть следит за происходящим и определяет победителя сквозь весь этот хаос. Логика есть, предсказуемости — нет.</p>
-                    </div>
+                    <ol class="chaos-list" id="chaosList">
+                        <li>Свидетель внезапно меняет показания</li>
+                        <li>Прокурор и Адвокат меняются ролями</li>
+                        <li>В деле обнаружены новые доказательства</li>
+                        <li>Судья временно теряет полномочия</li>
+                    </ol>
                 </div>
-                <div class="mc__chaos-right">
-                    <div class="mc__chaos-events">
-                        <div class="mc__chaos-event">
-                            <span class="mc__chaos-icon"><i data-lucide="refresh-ccw"></i></span>
-                            <span>Свидетель внезапно меняет показания</span>
-                        </div>
-                        <div class="mc__chaos-event">
-                            <span class="mc__chaos-icon"><i data-lucide="shuffle"></i></span>
-                            <span>Прокурор и Адвокат меняются ролями</span>
-                        </div>
-                        <div class="mc__chaos-event">
-                            <span class="mc__chaos-icon"><i data-lucide="file-search-2"></i></span>
-                            <span>В деле обнаружены новые доказательства</span>
-                        </div>
-                        <div class="mc__chaos-event">
-                            <span class="mc__chaos-icon"><i data-lucide="shield-off"></i></span>
-                            <span>Судья временно теряет полномочия</span>
-                        </div>
-                    </div>
-                    <div class="mc__footer" style="margin-top: auto;">
-                        <div class="mc__tags">
-                            <span>3 ИИ-модели</span>
-                            <span>События каждые 4 реплики</span>
-                            <span>Судья-арбитр</span>
-                        </div>
-                        <div class="mc__arrow">
-                            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </a>
+                <span class="stamp" data-stamp style="--rot:-4deg">Скоро</span>
+            </a>
+        </div>
 
     </div>
+</section>
 
-</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Недоступные режимы: печать вздрагивает вместо перехода по «#»
+    document.querySelectorAll('.folder--soon').forEach(function (f) {
+        f.addEventListener('click', function (e) {
+            e.preventDefault();
+            f.classList.remove('is-shaking');
+            void f.offsetWidth;
+            f.classList.add('is-shaking');
+            BC.toast('Этот режим ещё в производстве. Пока открыт классический суд.', 'error', 'Дело не открыто');
+        });
+    });
+
+    // Хаос-суд: случайное событие «срабатывает» само по себе
+    var items = document.querySelectorAll('#chaosList li');
+    if (!items.length || BC.reduceMotion) return;
+    var last = -1;
+    setInterval(function () {
+        if (document.hidden) return;
+        items.forEach(function (li) { li.classList.remove('is-hot'); });
+        var n;
+        do { n = Math.floor(Math.random() * items.length); } while (n === last);
+        last = n;
+        items[n].classList.add('is-hot');
+    }, 2200);
+});
+</script>
 {% endblock %}

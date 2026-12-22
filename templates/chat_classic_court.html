@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui %}
+
+{% block title %}{{ process.topic }} — BinaryClash{% endblock %}
+
+{% block content %}
+<section class="wrap page">
+    <header class="page-head">
+        <span class="kicker" data-reveal>Классический суд <i>/</i> дело <b>№&nbsp;{{ '%04d'|format(process.id) }}</b> <i>/</i> {{ process.prompt_version }}</span>
+        <h1 class="page-title hearing__title" data-reveal style="--i:1">{{ process.topic }}</h1>
+    </header>
+
+    <div class="hearing">
+        <div class="sheet transcript">
+            <div class="transcript__head">
+                <span class="kicker">Стенограмма</span>
+                <span class="kicker" id="status" aria-live="polite"></span>
+            </div>
+            <div class="hearing__log" id="log" tabindex="0" aria-label="Стенограмма заседания"></div>
+
+            <div class="hearing__panel">
+                <!-- До начала: прогноз -->
+                <form id="startPanel" hidden>
+                    <h2 class="hearing__ask">Кто выиграет дело?</h2>
+                    <p class="hint">За верный прогноз начисляются очки рейтинга. После открытия заседания изменить его нельзя.</p>
+                    <div class="bets">
+                        <label class="bet"><input type="radio" name="prediction" value="prosecutor"> <span>Прокурор</span></label>
+                        <label class="bet"><input type="radio" name="prediction" value="advocate"> <span>Адвокат</span></label>
+                        <label class="bet"><input type="radio" name="prediction" value="" checked> <span>Без прогноза</span></label>
+                    </div>
+                    <button type="submit" class="btn">Открыть заседание {{ ui.arrow() }}</button>
+                </form>
+
+                <!-- Страницу обновили посреди процесса -->
+                <div id="resumePanel" hidden>
+                    <p class="hearing__ask">Заседание прервано</p>
+                    <button type="button" class="btn" id="resumeBtn">Продолжить заседание {{ ui.arrow() }}</button>
+                </div>
+
+                <!-- Идёт спор -->
+                <div id="runPanel" hidden>
+                    <button type="button" class="btn btn--ghost" id="judgeBtn">Спросить судью</button>
+                    <span class="hint">Судья оценит спор и, если исход ясен, предложит его закончить.</span>
+                </div>
+
+                <!-- Судья предлагает закончить -->
+                <div id="decisionPanel" hidden>
+                    <p class="hearing__ask">Судья предлагает завершить процесс</p>
+                    <div class="hearing__row">
+                        <button type="button" class="btn" id="verdictBtn">Вынести вердикт</button>
+                        <button type="button" class="btn btn--ghost" id="continueBtn">Продолжить спор</button>
+                    </div>
+                </div>
+
+                <!-- Модель не ответила -->
+                <div id="errorPanel" role="alert" hidden>
+                    <p class="hearing__ask" id="errorText"></p>
+                    <div class="hearing__row">
+                        <button type="button" class="btn" id="retryBtn">Повторить</button>
+                        <div class="hearing__swap" id="swapBox">
+                            <label class="sr-only" for="swapModel">Заменить модель</label>
+                            <select class="select" id="swapModel">
+                                {% for m in models %}<option value="{{ m.id }}">{{ m.name }} ({{ m.service }})</option>{% endfor %}
+                            </select>
+                            <button type="button" class="btn btn--ghost" id="swapBtn">Заменить модель</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Итог -->
+                <div id="donePanel" hidden>
+                    <span class="stamp" id="doneStamp"></span>
+                    <p class="hearing__ask" id="doneText"></p>
+                    <div class="hearing__row">
+                        <a class="btn" href="/classic_court/select_model">Новое дело {{ ui.arrow() }}</a>
+                        <a class="btn btn--ghost" href="/profile">Мои процессы</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <aside class="sheet hearing__side">
+            <dl class="hearing__cast">
+                <div class="tline--pro"><dt class="tline__who">Прокурор</dt><dd id="model_prosecutor"></dd></div>
+                <div class="tline--adv"><dt class="tline__who">Адвокат</dt><dd id="model_advocate"></dd></div>
+                <div class="tline--judge"><dt class="tline__who">Судья</dt><dd id="model_judge"></dd></div>
+                <div><dt class="tline__who">Ваш прогноз</dt><dd id="prediction"></dd></div>
+            </dl>
+            <div class="gauge">
+                <span class="gauge__label" id="tokenLabel"></span>
+                <span class="gauge__bar" aria-hidden="true"><span id="tokenBar"></span></span>
+            </div>
+            <details class="hearing__case">
+                <summary>Материалы дела</summary>
+                <p>{{ process.case_text }}</p>
+            </details>
+        </aside>
+    </div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var BASE = '/classic_court/process/{{ process.id }}';
+    var NAMES = { prosecutor: 'Прокурор', advocate: 'Адвокат', judge: 'Судья' };
+    var CLS = { prosecutor: 'pro', advocate: 'adv', judge: 'judge' };
+    var state = {{ state|tojson }};
+    var wantJudge = false;     // кнопку нажали, пока шла чужая реплика
+    var retryAction = 'next';
+    var failedRole = null;
+
+    function $(id) { return document.getElementById(id); }
+    var log = $('log');
+
+    function show(panel) {
+        ['start', 'resume', 'run', 'decision', 'error', 'done'].forEach(function (p) {
+            $(p + 'Panel').hidden = p !== panel;
+        });
+    }
+    function status(text) { $('status').textContent = text; }
+
+    function addLine(m) {
+        var row = document.createElement('div');
+        row.className = 'tline tline--' + CLS[m.role] + (m.kind === 'verdict' ? ' tline--verdict' : '');
+        var parts = [String(log.children.length + 1), m.kind === 'verdict' ? 'Вердикт' : NAMES[m.role], ''];
+        ['no', 'who', 'text'].forEach(function (c, i) {
+            var el = document.createElement('div');
+            el.className = 'tline__' + c;
+            el.textContent = parts[i];
+            row.appendChild(el);
+        });
+        log.appendChild(row);
+        return row.lastChild;
+    }
+
+    // Не дёргаем прокрутку, если игрок отлистал вверх
+    function followLog() {
+        var stick = true;
+        function onScroll() { stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60; }
+        log.addEventListener('scroll', onScroll);
+        var timer = setInterval(function () { if (stick) log.scrollTop = log.scrollHeight; }, 100);
+        return function () {
+            clearInterval(timer);
+            log.removeEventListener('scroll', onScroll);
+            if (stick) log.scrollTop = log.scrollHeight;
+        };
+    }
+
+    function paintSide() {
+        Object.keys(NAMES).forEach(function (r) { $('model_' + r).textContent = state.models[r]; });
+        $('prediction').textContent = NAMES[state.prediction] || 'Без прогноза';
+        $('tokenLabel').textContent = 'Токены: ' + state.tokens + ' из ' + state.limit;
+        $('tokenBar').style.setProperty('--w', Math.min(100, 100 * state.tokens / state.limit) + '%');
+        $('judgeBtn').disabled = wantJudge;
+    }
+
+    // Дописывает в стенограмму реплики, которых там ещё нет
+    function typeNew() {
+        var fresh = state.messages.slice(log.children.length);
+        return fresh.reduce(function (chain, m) {
+            return chain.then(function () {
+                status('Говорит ' + NAMES[m.role].toLowerCase());
+                if (m.kind === 'verdict') BC.play('gavelClick', 0.4);
+                var stop = followLog();
+                return BC.type(addLine(m), m.text, 8).then(stop);
+            });
+        }, Promise.resolve());
+    }
+
+    function finish() {
+        show('done');
+        status('Заседание закрыто');
+        $('doneStamp').textContent = state.winner === 'prosecutor' ? 'Виновен' : 'Невиновен';
+        $('doneStamp').classList.toggle('stamp--green', state.winner === 'advocate');
+        var text = 'Победил ' + NAMES[state.winner].toLowerCase() + '. ';
+        if (!state.prediction) text += 'Вы не делали прогноз.';
+        else text += state.prediction === state.winner ? 'Ваш прогноз верен: +{{ points }} очков.' : 'Ваш прогноз не сбылся.';
+        $('doneText').textContent = text;
+    }
+
+    function post(path, data) {
+        return fetch(BASE + path, { method: 'POST', body: new URLSearchParams(data) }).then(function (r) {
+            if (r.redirected) { location.href = '/'; throw new Error('Войдите заново'); }
+            return r.json().then(function (body) {
+                if (r.ok) return body;
+                var err = new Error(body.error);
+                err.role = body.role;
+                throw err;
+            });
+        });
+    }
+
+    function fail(err, action) {
+        retryAction = action;
+        failedRole = err.role || null;
+        status('Перерыв');
+        $('errorText').textContent = (failedRole ? NAMES[failedRole] + ' не выступил: ' : '') + (err.message || 'нет связи с сервером') + '.';
+        $('swapBox').hidden = !failedRole;
+        show('error');
+    }
+
+    function send(action) {
+        if (action === 'judge') wantJudge = false;
+        var who = action === 'judge' ? 'judge' : action === 'verdict' ? 'verdict' : state.next;
+        show('run');
+        paintSide();
+        status(who === 'verdict' ? 'Судья выносит вердикт…' : NAMES[who] ? NAMES[who] + ' готовится…' : '');
+        post('/step', { action: action }).then(function (s) {
+            state = s;
+            paintSide();
+            return typeNew().then(advance);
+        }).catch(function (e) { fail(e, action); });
+    }
+
+    // Решает, что делать после очередной реплики
+    function advance() {
+        if (state.next === 'done') { finish(); return; }
+        if (state.next === 'decision') {
+            wantJudge = false;
+            status('Слово за вами');
+            show('decision');
+            return;
+        }
+        var judge = wantJudge && state.can_ask_judge;
+        // Судья только что высказался — отдельный вопрос уже не нужен
+        if (!judge && state.messages[state.messages.length - 1].role === 'judge') wantJudge = false;
+        paintSide();
+        setTimeout(function () { send(judge ? 'judge' : 'next'); }, 700);
+    }
+
+    $('startPanel').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var bet = new FormData(this).get('prediction');
+        show('run');
+        post('/start', { prediction: bet }).then(function (s) {
+            state = s;
+            paintSide();
+            return typeNew().then(advance);
+        }).catch(function (err) {
+            BC.toast(err.message || 'Нет связи с сервером');
+            show('start');
+        });
+    });
+    $('resumeBtn').addEventListener('click', function () { send('next'); });
+    $('judgeBtn').addEventListener('click', function () {
+        wantJudge = true;
+        paintSide();
+        BC.toast('Судья выскажется после текущей реплики', 'success');
+    });
+    $('verdictBtn').addEventListener('click', function () { send('verdict'); });
+    $('continueBtn').addEventListener('click', function () {
+        post('/step', { action: 'continue' }).then(function (s) { state = s; advance(); })
+            .catch(function (e) { fail(e, 'continue'); });
+    });
+    $('retryBtn').addEventListener('click', function () { send(retryAction); });
+    $('swapBtn').addEventListener('click', function () {
+        post('/model', { role: failedRole, model: $('swapModel').value }).then(function (s) {
+            state = s;
+            send(retryAction);
+        }).catch(function (e) { BC.toast(e.message || 'Нет связи с сервером'); });
+    });
+
+    // Уже сказанное показываем сразу, без печатной машинки
+    state.messages.forEach(function (m) { addLine(m).textContent = m.text; });
+    log.scrollTop = log.scrollHeight;
+    paintSide();
+    if (state.next === 'start') { status('Ожидает открытия'); show('start'); }
+    else if (state.next === 'done') finish();
+    else if (state.next === 'decision') { status('Слово за вами'); show('decision'); }
+    else { status('Перерыв'); show('resume'); }
+});
+</script>
+{% endblock %}

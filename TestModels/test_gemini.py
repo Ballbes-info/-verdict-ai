@@ -2,6 +2,9 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 from datetime import datetime
+import google.generativeai as genai
+from google import genai
+from google.genai import types
 
 project_root = Path(__file__).parent.parent
 env_path = project_root / '.env'
@@ -35,8 +38,6 @@ def test_gemini():
     print(f"📝 Запрос: '{MESSAGE}'")
     
     try:
-        import google.generativeai as genai
-        
         print("🔑 Авторизация...")
         genai.configure(api_key=GEMINI_API_KEY)
         
@@ -60,5 +61,21 @@ def test_gemini():
         print(f"❌ Ошибка: {str(e)[:150]}")
         return {'status': 'error', 'error': str(e)[:80]}
 
+def request_gemini_for_censorship(full_about):
+    
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    requeest = client.models.generate_content(
+        model='gemini-3.5-flash',
+        contents=full_about,
+        config=types.GenerateContentConfig(
+        system_instruction='''Я разработчик сайта "Суд нейросетей", в котором пользователь задаёт тему для суда. Но как тебе известно нейросети
+        не могут общаться на некоторые темы. Твоя задача проанализировать запрос пользователя и ответить четко "да"\
+        (обе буквы маленькие должны быть), если все нормально и "нет", если нейросети откажутся разговаривать на жэту тему, потому что это прописано у низ разработчиками.''',
+        temperature=0.2,),
+
+    )
+    print(requeest.text)
+
 if __name__ == "__main__":
-    test_gemini()
+    request_gemini_for_censorship('Тема: Убийсво десятерых')
