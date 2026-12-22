@@ -4,14 +4,15 @@
 {% block content %}
 <div class="split court">
     <div class="view" id="stage" aria-hidden="true">
-        {% for v in ['hall', 'prosecutor', 'advocate', 'judge'] %}<img data-view="{{ v }}"{% if v == 'hall' %} class="on"{% endif %} src="{{ url_for('static', filename='img/' ~ v ~ '.webp') }}" alt="">{% endfor %}
+        {% set hall = {'debate': 'debate', 'chaos': 'chaos'}.get(process.mode, 'hall') %}
+        {% for v in [hall, 'prosecutor', 'advocate', 'judge'] %}<img data-view="{{ v }}"{% if v == hall %} class="on"{% endif %} src="{{ url_for('static', filename='img/' ~ v ~ '.webp') }}" alt="">{% endfor %}
     </div>
     <div class="col">
         <details class="case">
             <summary>{{ process.topic }}</summary>
             <p>{{ process.case_text }}</p>
-            <dl><dt class="pro">Прокурор</dt><dd id="model_prosecutor"></dd><dt class="adv">Адвокат</dt><dd id="model_advocate"></dd><dt class="jud">Судья</dt><dd id="model_judge"></dd>
-                <dt>Прогноз</dt><dd id="prediction"></dd><dt>Токены</dt><dd id="tokenLabel"></dd></dl>
+            <dl><dt class="pro">{{ state.names.prosecutor }}</dt><dd id="model_prosecutor"></dd><dt class="adv">{{ state.names.advocate }}</dt><dd id="model_advocate"></dd><dt class="jud">Судья</dt><dd id="model_judge"></dd>
+                {% if process.mode != 'player' %}<dt>Прогноз</dt>{% endif %}<dd id="prediction"{% if process.mode == 'player' %} hidden{% endif %}></dd><dt>Токены</dt><dd id="tokenLabel"></dd></dl>
         </details>
         <div class="meter" title="Сколько токенов потрачено"><span id="tokenBar"></span></div>
 
@@ -21,8 +22,13 @@
         <div id="panels">
             <!-- До начала: прогноз -->
             <form id="startPanel" hidden>
+                {% if process.mode == 'player' %}
+                <p class="ask">Ваше место: {{ state.names[process.player_role]|lower }}. За победу дадут {{ points }} очков.</p>
+                <div class="acts"><button name="prediction" value="">Начать заседание</button></div>
+                {% else %}
                 <p class="ask">Вы садитесь в первый ряд. Кто, по-вашему, выиграет? За верный прогноз дадут {{ points }} очков.</p>
-                <div class="acts"><button name="prediction" value="prosecutor">Прокурор</button><button name="prediction" value="advocate">Адвокат</button><button name="prediction" value="">Просто посмотрю</button></div>
+                <div class="acts"><button name="prediction" value="prosecutor">{{ state.names.prosecutor }}</button><button name="prediction" value="advocate">{{ state.names.advocate }}</button><button name="prediction" value="">Просто посмотрю</button></div>
+                {% endif %}
             </form>
             <!-- Страницу обновили посреди суда -->
             <div id="resumePanel" hidden>
@@ -30,7 +36,19 @@
                 <div class="acts"><button type="button" id="resumeBtn">Продолжить</button></div>
             </div>
             <!-- Идёт спор -->
-            <div id="runPanel" hidden><div class="acts"><button type="button" id="judgeBtn">Спросить судью</button></div></div>
+            <div id="runPanel" hidden><div class="acts"><button type="button" id="judgeBtn"{% if process.mode == 'player' %} hidden{% endif %}>Спросить судью</button></div></div>
+            <!-- Ход игрока: вмешаться или нет -->
+            <form id="intervenePanel" hidden>
+                <label class="ask">Хотите вмешаться? Что произошло?<textarea id="eventText" rows="2" maxlength="{{ event_limit }}" placeholder="В зал вбежала собака с той самой сосиской"></textarea></label>
+                <p class="form-error" id="eventError" role="alert" hidden></p>
+                <div class="acts"><button id="eventBtn">Вмешаться</button><button type="button" id="passBtn">Не вмешиваться</button><button type="button" id="askNowBtn">Спросить судью</button></div>
+            </form>
+            <!-- Речь игрока в своей роли -->
+            <form id="speakPanel" hidden>
+                <label class="ask">Ваше слово<textarea id="speechText" rows="4" maxlength="{{ speech_limit }}" placeholder="Ответьте сопернику и приведите свой довод"></textarea></label>
+                <p class="form-error" id="speechError" role="alert" hidden></p>
+                <div class="acts"><button id="speechBtn">Произнести речь</button></div>
+            </form>
             <!-- Судья предлагает закончить -->
             <div id="decisionPanel" hidden>
                 <p class="ask">Судья предлагает закончить.</p>
@@ -45,7 +63,7 @@
             <!-- Итог -->
             <div id="donePanel" hidden>
                 <p class="ask" id="doneText"></p>
-                <div class="acts"><a class="go" href="/classic_court/select_model">Новое дело</a><a class="alt" href="/profile">Мои дела</a></div>
+                <div class="acts"><a class="go" href="/classic_court/select_model?mode={{ process.mode }}">Новое дело</a><a class="alt" href="/profile">Мои дела</a><a class="alt" href="/classic_court/process/{{ process.id }}/export">Скачать стенограмму</a></div>
             </div>
         </div>
     </div>
@@ -54,8 +72,14 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var BASE = '/classic_court/process/{{ process.id }}';
-    var NAMES = { prosecutor: 'Прокурор', advocate: 'Адвокат', judge: 'Судья' };
     var state = {{ state|tojson }};
+    var NAMES = {
+        prosecutor: '{{ state.names.prosecutor }}',
+        advocate: '{{ state.names.advocate }}',
+        judge: 'Судья'
+    };
+    var HALL = '{{ hall }}';
+    var AUTOSKIP = {{ prefs.autoskip|tojson }};
     var wantJudge = false;     // кнопку нажали, пока шла чужая реплика
     var retryAction = 'next';
     var failedRole = null;
@@ -64,7 +88,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var log = $('log');
 
     function show(panel) {
-        ['start', 'resume', 'run', 'decision', 'error', 'done'].forEach(function (p) {
+        ['start', 'resume', 'run', 'intervene', 'speak', 'decision', 'error', 'done'].forEach(function (p) {
             $(p + 'Panel').hidden = p !== panel;
         });
         // Ход за игроком: последняя реплика должна быть на виду
@@ -81,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var row = document.createElement('p');
         row.className = m.role + (m.kind === 'verdict' ? ' verdict' : '');
         var who = document.createElement('b');
-        who.textContent = (m.kind === 'verdict' ? 'Вердикт' : NAMES[m.role]) + '. ';
+        who.textContent = (m.kind === 'verdict' ? 'Вердикт' : m.role === 'player' ? 'Вы' : m.role === 'chaos' ? 'Событие' : NAMES[m.role]) + '. ';
         var text = document.createElement('span');
         row.appendChild(who);
         row.appendChild(text);
@@ -104,8 +128,8 @@ document.addEventListener('DOMContentLoaded', function () {
     sizes.observe(log);
 
     function paintSide() {
-        Object.keys(NAMES).forEach(function (r) { $('model_' + r).textContent = state.models[r]; });
-        $('prediction').textContent = NAMES[state.prediction] || 'нет';
+        Object.keys(NAMES).forEach(function (r) { $('model_' + r).textContent = r === state.player_role ? 'Вы' : state.models[r]; });
+        $('prediction').textContent = NAMES[state.prediction] || 'Нет';
         $('tokenLabel').textContent = state.tokens + ' из ' + state.limit;
         $('tokenBar').style.setProperty('--w', Math.min(100, 100 * state.tokens / state.limit) + '%');
         $('judgeBtn').disabled = wantJudge;
@@ -117,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return fresh.reduce(function (chain, m) {
             return chain.then(function () {
                 status('');
-                look(m.role);
+                look(NAMES[m.role] ? m.role : HALL);
                 if (m.kind === 'verdict') BC.play('gavelClick', 0.4);
                 return BC.type(addLine(m), m.text, 14);
             });
@@ -128,10 +152,15 @@ document.addEventListener('DOMContentLoaded', function () {
         show('done');
         status('');
         look(state.winner);
-        var text = (state.winner === 'prosecutor' ? 'Виновен. Выиграл прокурор. ' : 'Невиновен. Выиграл адвокат. ');
-        if (!state.prediction) text += 'Вы просто смотрели.';
-        else text += state.prediction === state.winner ? 'Вы угадали: +{{ points }} очков.' : 'Вы ставили на другого.';
-        $('doneText').textContent = text;
+        var first = state.winner === 'prosecutor', hit = state.prediction === state.winner;
+        var result, mine;
+        if (state.mode === 'debate') result = first ? 'Победила сторона «за».' : 'Победила сторона «против».';
+        else result = first ? 'Виновен. Выиграл прокурор.' : 'Невиновен. Выиграл адвокат.';
+        if (state.mode === 'player') mine = hit ? 'Это ваша победа: +{{ points }} очков.' : 'На этот раз вы проиграли.';
+        else if (!state.prediction) mine = 'Вы просто смотрели.';
+        else mine = hit ? 'Вы угадали: +{{ points }} очков.' : 'Вы ставили на другого.';
+        $('doneText').textContent = result + ' ' + mine;
+        BC.achievements(state.achievements);
     }
 
     function post(path, data) {
@@ -158,16 +187,67 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function send(action) {
         if (action === 'judge') wantJudge = false;
-        var who = action === 'judge' ? 'judge' : action === 'verdict' ? 'verdict' : state.next;
+        var who = action === 'judge' ? 'judge' : action === 'verdict' ? 'verdict' : state.next === 'ruling' ? 'judge' : state.next;
         show('run');
         paintSide();
         if (NAMES[who] && action !== 'verdict') look(who);
-        status(who === 'verdict' ? 'Судья выносит вердикт…' : NAMES[who] ? NAMES[who] + ' собирается с мыслями…' : '');
+        if (who === 'chaos') look(HALL);
+        status(who === 'chaos' ? 'В зале что-то происходит…' : state.next === 'ruling' ? 'Судья решает, принять ли это…' : who === 'verdict' ? 'Судья выносит вердикт…' : NAMES[who] ? NAMES[who] + ' собирается с мыслями…' : '');
         post('/step', { action: action }).then(function (s) {
             state = s;
             paintSide();
             return typeNew().then(advance);
         }).catch(function (e) { fail(e, action); });
+    }
+
+    function askPlayer() {
+        status('');
+        $('eventError').hidden = true;
+        // После адвоката судья и так высказывается сам
+        $('askNowBtn').hidden = state.messages[state.messages.length - 1].role === 'advocate';
+        show('intervene');
+        if (AUTOSKIP) countdown(5);
+    }
+
+    // Настройка «пропускать через 5 секунд»: отсчёт останавливается, как только игрок взялся за поле
+    var skipTimer = null;
+    var PASS = $('passBtn').textContent;
+    function countdown(left) {
+        clearTimeout(skipTimer);
+        if (left === 0) { stopCountdown(); $('passBtn').click(); return; }
+        $('passBtn').textContent = PASS + ' (' + left + ')';
+        skipTimer = setTimeout(function () { countdown(left - 1); }, 1000);
+    }
+    function stopCountdown() {
+        clearTimeout(skipTimer);
+        $('passBtn').textContent = PASS;
+    }
+
+    function askSpeech() {
+        status('');
+        $('speechError').hidden = true;
+        show('speak');
+    }
+
+    // Общая отправка текста игрока: вмешательство или речь
+    function bindText(panel, field, error, path) {
+        $(panel).addEventListener('submit', function (e) {
+            e.preventDefault();
+            var buttons = this.querySelectorAll('button');
+            function lock(on) { buttons.forEach(function (b) { b.disabled = on; }); }
+            stopCountdown();
+            lock(true);
+            $(error).hidden = true;
+            post(path, { text: $(field).value }).then(function (s) {
+                state = s;
+                $(field).value = '';
+                show('run');
+                return typeNew().then(advance);
+            }).catch(function (err) {
+                $(error).textContent = err.message || 'Нет связи с сервером';
+                $(error).hidden = false;
+            }).then(function () { lock(false); });
+        });
     }
 
     // Решает, что делать после очередной реплики
@@ -179,9 +259,15 @@ document.addEventListener('DOMContentLoaded', function () {
             show('decision');
             return;
         }
+        if (state.next === 'intervene') {
+            if (wantJudge) { send('judge'); return; }
+            askPlayer();
+            return;
+        }
+        if (state.next === 'speak') { askSpeech(); return; }
         var judge = wantJudge && state.can_ask_judge;
         // Судья только что высказался — отдельный вопрос уже не нужен
-        if (!judge && state.messages[state.messages.length - 1].role === 'judge') wantJudge = false;
+        if (!judge && state.messages[state.messages.length - 1].kind === 'remark') wantJudge = false;
         paintSide();
         setTimeout(function () { send(judge ? 'judge' : 'next'); }, 700);
     }
@@ -205,6 +291,15 @@ document.addEventListener('DOMContentLoaded', function () {
         paintSide();
         BC.toast('Он выскажется после текущей реплики.', 'success', 'Судья вас услышал');
     });
+    $('passBtn').addEventListener('click', function () {
+        stopCountdown();
+        post('/step', { action: 'pass' }).then(function (s) { state = s; show('run'); advance(); })
+            .catch(function (e) { fail(e, 'pass'); });
+    });
+    $('askNowBtn').addEventListener('click', function () { stopCountdown(); send('judge'); });
+    bindText('intervenePanel', 'eventText', 'eventError', '/intervene');
+    bindText('speakPanel', 'speechText', 'speechError', '/speak');
+    ['focus', 'input'].forEach(function (name) { $('eventText').addEventListener(name, stopCountdown); });
     $('verdictBtn').addEventListener('click', function () { send('verdict'); });
     $('continueBtn').addEventListener('click', function () {
         post('/step', { action: 'continue' }).then(function (s) { state = s; advance(); })
@@ -233,6 +328,8 @@ document.addEventListener('DOMContentLoaded', function () {
     paintSide();
     if (state.next === 'start') show('start');
     else if (state.next === 'done') finish();
+    else if (state.next === 'speak') { look(HALL); askSpeech(); }
+    else if (state.next === 'intervene') { look(state.messages[state.messages.length - 1].role); askPlayer(); }
     else if (state.next === 'decision') { look('judge'); show('decision'); }
     else show('resume');
 });

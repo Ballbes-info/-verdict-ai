@@ -7,13 +7,20 @@
 {% set evidence_list = form.getlist('evidence[]') if form else [] %}
 {% set witness_list = form.getlist('witnesses[]') if form else [] %}
 <div class="split">{{ ui.view('judge') }}<div class="col">
-    <h1>Что случилось?</h1>
+    <h1>{{ 'О чём спорим?' if mode == 'debate' else 'Что случилось?' }}</h1>
     {% if topic_error %}
-    <div class="rejected" role="alert"><b>Судья не принял дело.</b> {{ topic_error }} Измените описание и попробуйте ещё раз.</div>
+    <div class="rejected" role="alert"><b>{{ 'Тема не подошла.' if mode == 'debate' else 'Судья не принял дело.' }}</b> {{ topic_error }} Измените описание и попробуйте ещё раз.</div>
     {% endif %}
     <form method="post" id="topicForm">
         <input type="hidden" name="prompt_version" id="promptVersionHidden" value="{{ prompt_version or 'MEDIUM' }}">
-        <label style="margin-top:4px">Название<input type="text" name="topic" id="topic" value="{{ f.get('topic', '') }}" placeholder="Кража сосиски" required></label>
+        {% if scenarios %}
+        <label style="margin-top:4px">Мои сценарии<select id="scenarioPick"><option value="">Не выбран</option>{% for s in scenarios %}<option value="{{ loop.index0 }}">{{ s.topic }}</option>{% endfor %}</select></label>
+        {% endif %}
+        <label{% if not scenarios %} style="margin-top:4px"{% endif %}>{{ 'Утверждение' if mode == 'debate' else 'Название' }}<input type="text" name="topic" id="topic" value="{{ f.get('topic', '') }}" placeholder="{{ 'Кошки лучше собак' if mode == 'debate' else 'Кража сосиски' }}" maxlength="200" required></label>
+
+        <fieldset id="debateFields" hidden disabled>
+            <label>Уточнение<textarea name="debate_description" id="debateDescription" rows="4" maxlength="500" placeholder="Необязательно: что имеем в виду и о чём не спорим">{{ f.get('debate_description', '') }}</textarea></label>
+        </fieldset>
 
         <fieldset id="fullFields" hidden disabled>
             <label>Обстоятельства<textarea name="full_description" id="fullDescription" rows="5" maxlength="1000" placeholder="Всё, что может повлиять на исход">{{ f.get('full_description', '') }}</textarea></label>
@@ -51,8 +58,9 @@
         </fieldset>
 
         <div class="acts" style="margin-top:22px">
-            <button class="go" type="submit" id="submitBtn">Передать дело в суд</button>
-            <button type="button" id="diceBtn" onclick="generateTopic()">Взять случайное дело</button>
+            <button class="go" type="submit" id="submitBtn">{{ 'Начать дебаты' if mode == 'debate' else 'Передать дело в суд' }}</button>
+            <button type="button" id="diceBtn" onclick="generateTopic()">{{ 'Взять случайную тему' if mode == 'debate' else 'Взять случайное дело' }}</button>
+            <button type="button" id="saveBtn">Сохранить как сценарий</button>
             <a class="alt" href="/classic_court/select_prompt_version">Назад</a>
         </div>
     </form>
@@ -61,12 +69,14 @@
 <script>
     // ====== ВЕРСИЯ ПРОМПТА И НУЖНЫЕ ПОЛЯ ======
     const promptVersion = document.getElementById('promptVersionHidden').value || 'MEDIUM';
+    const DEBATE = {{ (mode == 'debate')|tojson }};
     const groups = {
+        DEBATE: document.getElementById('debateFields'),
         FULL: document.getElementById('fullFields'),
         MEDIUM: document.getElementById('mediumFields'),
         COMPACT: document.getElementById('compactFields')
     };
-    const activeVersion = groups[promptVersion] ? promptVersion : 'COMPACT';
+    const activeVersion = DEBATE ? 'DEBATE' : groups[promptVersion] ? promptVersion : 'COMPACT';
 
     // Неактивные группы отключены, иначе их обязательные поля блокируют отправку
     Object.keys(groups).forEach(function (key) {
@@ -75,7 +85,7 @@
         groups[key].disabled = !on;
     });
 
-    document.getElementById({ FULL: 'fullDescription', MEDIUM: 'mediumDescription', COMPACT: 'compactDescription' }[activeVersion]).required = true;
+    if (!DEBATE) document.getElementById({ FULL: 'fullDescription', MEDIUM: 'mediumDescription', COMPACT: 'compactDescription' }[activeVersion]).required = true;
 
     // ====== СЧЁТЧИКИ СИМВОЛОВ ======
     function setupCharCounter(textareaId, counterId, max) {
@@ -183,15 +193,69 @@
     // Форма могла вернуться заполненной после отклонённой темы — пересчитываем счётчики
     updateCounters();
 
+    // ====== ЗАПОЛНЕНИЕ ФОРМЫ: случайное дело или сценарий ======
+    function fillTopic(topic) {
+        // Сценарий мог быть длиннее, чем разрешает выбранная версия
+        function put(id, value) {
+            const field = document.getElementById(id);
+            field.value = (value || '').slice(0, field.maxLength > 0 ? field.maxLength : undefined);
+        }
+        put('topic', topic.topic);
+        if (activeVersion === 'FULL') {
+            put('fullDescription', topic.description);
+            put('defendant', topic.defendant);
+            put('crime', topic.crime);
+            put('circumstances', topic.circumstances);
+            document.getElementById('evidenceList').innerHTML = '';
+            (topic.evidence && topic.evidence.length ? topic.evidence : ['']).forEach(item => addEvidence(item));
+            document.getElementById('witnessList').innerHTML = '';
+            (topic.witnesses && topic.witnesses.length ? topic.witnesses : ['']).forEach(item => addWitness(item));
+        } else if (activeVersion === 'MEDIUM') {
+            put('mediumDescription', topic.description);
+            put('mediumContext', topic.circumstances);
+        } else if (activeVersion === 'COMPACT') {
+            put('compactDescription', topic.description);
+            put('compactTags', '');
+        } else {
+            put('debateDescription', topic.description);
+        }
+        updateCounters();
+    }
+
+    const scenarios = {{ (scenarios or [])|tojson }};
+    const pick = document.getElementById('scenarioPick');
+    if (pick) pick.addEventListener('change', function () { if (this.value) fillTopic(scenarios[this.value]); });
+    {% if scenario %}fillTopic({{ scenario|tojson }});{% endif %}
+
+    document.getElementById('saveBtn').addEventListener('click', function () {
+        const value = id => document.getElementById(id).value;
+        const list = cls => [...document.querySelectorAll(cls)].map(i => i.value);
+        const data = { topic: value('topic'), description: value({ FULL: 'fullDescription', MEDIUM: 'mediumDescription', COMPACT: 'compactDescription', DEBATE: 'debateDescription' }[activeVersion]) };
+        if (activeVersion === 'FULL') Object.assign(data, { defendant: value('defendant'), crime: value('crime'), circumstances: value('circumstances'), evidence: list('.ev-input'), witnesses: list('.wt-input') });
+        if (activeVersion === 'MEDIUM') data.circumstances = value('mediumContext');
+        const btn = this;
+        btn.disabled = true;
+        fetch('/scenarios/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+            .then(r => r.json())
+            .then(function (r) {
+                if (r.error) { BC.toast(r.error); return; }
+                BC.toast('Он ждёт вас на странице «Сценарии».', 'success', 'Сценарий сохранён');
+                BC.achievements(r.achievements);
+            })
+            .catch(() => BC.toast('Нет связи с сервером'))
+            .finally(() => { btn.disabled = false; });
+    });
+
     // ====== СЛУЧАЙНОЕ ДЕЛО ======
     function generateTopic() {
         const btn = document.getElementById('diceBtn');
+        const label = btn.textContent;
         btn.textContent = 'Листаем архив…';
         btn.classList.add('is-loading');
         btn.disabled = true;
 
         function done() {
-            btn.textContent = 'Взять случайное дело';
+            btn.textContent = label;
             btn.classList.remove('is-loading');
             btn.disabled = false;
         }
@@ -208,32 +272,7 @@
                 return;
             }
 
-            const topic = data.topic;
-            document.getElementById('topic').value = topic.topic;
-
-            if (activeVersion === 'FULL') {
-                document.getElementById('fullDescription').value = topic.description || '';
-                document.getElementById('defendant').value = topic.defendant || '';
-                document.getElementById('crime').value = topic.crime || '';
-
-                const evidenceList = document.getElementById('evidenceList');
-                evidenceList.innerHTML = '';
-                (topic.evidence && topic.evidence.length ? topic.evidence : ['']).forEach(item => addEvidence(item));
-
-                const witnessList = document.getElementById('witnessList');
-                witnessList.innerHTML = '';
-                (topic.witnesses && topic.witnesses.length ? topic.witnesses : ['']).forEach(item => addWitness(item));
-
-                document.getElementById('circumstances').value = topic.circumstances || '';
-            } else if (activeVersion === 'MEDIUM') {
-                document.getElementById('mediumDescription').value = topic.description || '';
-                document.getElementById('mediumContext').value = '';
-            } else {
-                document.getElementById('compactDescription').value = topic.description || '';
-                document.getElementById('compactTags').value = '';
-            }
-
-            updateCounters();
+            fillTopic(data.topic);
             done();
         })
         .catch(() => {
@@ -280,7 +319,7 @@
         const btn = document.getElementById('submitBtn');
         btn.disabled = true;
         btn.classList.add('is-loading');
-        btn.textContent = 'Судья читает дело…';
+        btn.textContent = DEBATE ? 'Проверяем тему…' : 'Судья читает дело…';
     });
 </script>
 {% endblock %}

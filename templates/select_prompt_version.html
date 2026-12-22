@@ -8,11 +8,11 @@
         {% for v in versions %}
         <label class="pick"><input type="radio" name="prompt_version" value="{{ v.key }}"{% if v.key == 'MEDIUM' %} checked{% endif %}><span>{{ v.name.split(' — ')|last }}</span><span class="dim">{{ v.tokens }} токенов</span><small>{{ v.desc }}</small></label>
         {% endfor %}
-        <h3 style="margin-top:24px">Характеры</h3>
-        {% for key, name in [('prosecutor', 'Прокурор'), ('judge', 'Судья'), ('advocate', 'Адвокат')] %}
+        <h3 class="orn" style="margin-top:24px">Характеры</h3>
+        {% for key, name in roles %}
         <label>{{ name }}<select name="{{ key }}_personality">
             <option value="none">Без характера</option>
-            {% for p in personalities %}<option value="{{ p.id }}">{{ p.name }}. {{ p.description }}</option>{% endfor %}
+            {% for p in personalities %}<option value="{{ p.id }}"{% if p.premium and not user_is_premium %} disabled{% elif p.id == prefs.personality %} selected{% endif %}>{{ p.name }}. {{ p.description }}{% if p.premium and not user_is_premium %} (премиум){% endif %}</option>{% endfor %}
         </select></label>
         {% endfor %}
         <div class="next"><a class="alt" href="/classic_court/select_model">Назад</a><button class="go" type="submit">Дальше</button></div>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{% block title %}Рейтинг: BinaryClash{% endblock %}
+{% block content %}
+<div class="flow">
+    <div class="band">{{ ui.img('hall', style='object-position:50% 40%') }}</div>
+    <section class="under"><div class="two">
+        <div><h1 class="orn">Игроки</h1>
+            <p class="dim">Очки дают за верный прогноз и за победу в своей роли.</p>
+            {% if players %}
+            <div class="podium">{% for p in players[:3] %}<div>{{ ui.portrait(p.name, p.avatar) }}<b>{{ p.name }}</b><small>{{ p.rank }}</small><p>{{ p.rating }}</p></div>{% endfor %}</div>
+            <table class="plain"><thead><tr><th>Место</th><th>Игрок</th><th>Очки</th><th>Точность</th></tr></thead><tbody>
+                {% for p in players %}<tr{% if p.id == current_user.id %} class="me-row"{% endif %}><td>{{ p.place }}</td><td class="wrap">{{ p.name }}</td><td>{{ p.rating }}</td><td>{{ p.percent }}%</td></tr>{% endfor %}
+                {% if me and me.place > 50 %}<tr class="me-row"><td>{{ me.place }}</td><td class="wrap">{{ me.name }}</td><td>{{ me.rating }}</td><td>{{ me.percent }}%</td></tr>{% endif %}
+            </tbody></table>
+            {% else %}<p style="margin-top:20px">Ещё никто не довёл дело до вердикта.</p>{% endif %}
+        </div>
+        <div><h1 class="orn">Модели</h1>
+            <p class="dim">Рейтинг ELO: растёт, когда модель переспорила другую.</p>
+            {% if models %}
+            <table class="plain"><thead><tr><th>Модель</th><th>Споров</th><th>ELO</th></tr></thead><tbody>
+                {% for m in models %}<tr><td class="wrap">{{ m.name }} <small>{{ m.service }}</small></td><td>{{ m.games }}</td><td>{{ m.elo }}</td></tr>{% endfor %}
+            </tbody></table>
+            {% else %}<p style="margin-top:20px">Разные модели ещё не спорили друг с другом.</p>{% endif %}
+        </div>
+    </div></section>
+    {{ ui.footer() }}
+</div>
+{% endblock %}

@@ -21,43 +21,73 @@
     <div class="band">{{ ui.img('bench', style='object-position:50% 62%') }}</div>
     <section class="under me">
         <div>
-            {% if profile_user.avatar %}<img class="face" src="{{ profile_user.avatar }}" alt="Фото: {{ profile_user.user_name }}">
-            {% else %}<div class="face-letter" aria-hidden="true">{{ profile_user.user_name[0]|upper }}</div>{% endif %}
+            {{ ui.portrait(profile_user.user_name, profile_user.avatar) }}
             <h1 id="usernameView" style="overflow-wrap:anywhere">{{ profile_user.user_name }}</h1>
+            <p class="rank">{{ rank.name }}</p>
+            <div class="name-line"><button class="quiet" type="button" onclick="toggleUsernameEdit(true)">Сменить никнейм</button><button class="quiet" type="button" id="generateNicknameBtn">Случайный</button></div>
             <form class="name-form" id="usernameForm" action="/profile/username" method="post">
                 <label style="margin-top:0">Новый никнейм<input type="text" name="user_name" id="usernameInput" value="{{ profile_user.user_name }}" minlength="3" maxlength="24" autocomplete="off" required></label>
                 <span class="hint" id="generatedNickname"></span>
                 <div class="row" style="margin-top:14px"><button class="alt" type="submit">Сохранить</button><button class="alt" type="button" onclick="toggleUsernameEdit(false)">Отмена</button></div>
             </form>
-            <p class="dim" style="overflow-wrap:anywhere">{{ profile_user.email }}<br>
-                Вход: {% if via_google %}Google{% if has_password %} или пароль{% endif %}{% else %}почта и пароль{% endif %}
-                {% if profile_user.created_at %}<br>С нами с {{ profile_user.created_at.strftime('%d.%m.%Y') }}{% endif %}</p>
+            <dl class="facts">
+                <dt>Почта</dt><dd>{{ profile_user.email }}</dd>
+                <dt>Вход</dt><dd>{% if via_google %}{{ 'Google или пароль' if has_password else 'Google' }}{% else %}По паролю{% endif %}</dd>
+                <dt>Номер</dt><dd>{{ profile_user.id }}</dd>
+                {% if profile_user.created_at %}<dt>С нами с</dt><dd>{{ profile_user.created_at.strftime('%d.%m.%Y') }}</dd>{% endif %}
+                <dt>Доступ</dt><dd>{% if user_is_ceo %}<span class="jud">Администратор</span>{% elif user_is_premium %}<span class="jud">Премиум до {{ profile_user.premium_until.strftime('%d.%m.%Y') }}</span>{% else %}Обычный игрок{% endif %}</dd>
+                <dt>На сегодня</dt><dd>Осталось процессов: {{ daily_left }}</dd>
+            </dl>
+            {% for w in warnings %}<p class="form-error">Предупреждение: {{ w.reason }}</p>{% endfor %}
             <form id="avatarForm" action="/profile/avatar" method="post" enctype="multipart/form-data" hidden><input type="file" name="avatar" id="avatarInput" accept="image/*"></form>
-            <div class="acts" style="margin-top:20px">
-                <button type="button" onclick="document.getElementById('avatarInput').click()">Загрузить фото</button>
-                <button type="button" id="openAvatarLibrary">Выбрать фото из библиотеки</button>
-                {% if profile_user.avatar %}<form action="/profile/avatar/delete" method="post"><button type="submit">Удалить фото</button></form>{% endif %}
-                <button type="button" onclick="toggleUsernameEdit(true)">Сменить никнейм</button>
-                <button type="button" id="generateNicknameBtn">Придумать случайный никнейм</button>
+            <div class="pair">
+                <button class="alt" type="button" onclick="document.getElementById('avatarInput').click()">Своё фото</button>
+                <button class="alt" type="button" id="openAvatarLibrary">Библиотека</button>
+                {% if profile_user.avatar %}<form action="/profile/avatar/delete" method="post"><button class="alt full" type="submit">Удалить фото</button></form>{% endif %}
+                <a class="alt" href="/settings">Настройки</a>
                 <a class="alt" href="/logout">Выйти</a>
             </div>
-            <span class="hint">Фото до 5 МБ, обрежем в квадрат.</span>
+            <span class="hint" style="margin-top:12px">Фото до 5 МБ, обрежем в квадрат.</span>
         </div>
         <div id="history">
-            <h2>{{ stats.rating }} очков</h2>
-            <dl class="stats"><div><dt>Дел</dt><dd>{{ stats.total }}</dd></div><div><dt>Угадано</dt><dd>{{ stats.wins }}</dd></div><div><dt>Ошибок</dt><dd>{{ stats.losses }}</dd></div><div><dt>Точность</dt><dd>{{ stats.percent }}%</dd></div></dl>
+            <div class="board">
+                <svg class="dial" viewBox="0 0 120 120" role="img" aria-label="Процент побед: {{ stats.percent }}" style="--p:{{ stats.percent }}">
+                    <circle cx="60" cy="60" r="57" fill="#7a4a1e"/><circle cx="60" cy="60" r="53" fill="#efe2c4"/>
+                    <circle cx="60" cy="60" r="40" fill="none" stroke="#d9c49a" stroke-width="7"/>
+                    <circle cx="60" cy="60" r="40" fill="none" stroke="#b5542f" stroke-width="7" pathLength="100" stroke-dasharray="{{ stats.percent }} 100" transform="rotate(-90 60 60)"/>
+                    {% for n in range(12) %}<path d="M60 10v{{ 7 if n % 3 == 0 else 4 }}" stroke="#3b2412" stroke-width="{{ 3 if n % 3 == 0 else 1.5 }}" transform="rotate({{ n * 30 }} 60 60)"/>{% endfor %}
+                    <text x="60" y="{{ 45 if 20 < stats.percent < 80 else 88 }}" text-anchor="middle" font-size="17" font-weight="700" fill="#3b2412" font-family="Alegreya,serif">{{ stats.percent }}%</text>
+                    <g class="hand"><path d="M57.6 66 60 22l2.4 44z" fill="#2a1406"/></g><circle cx="60" cy="60" r="4.5" fill="#a7682a" stroke="#2a1406"/>
+                </svg>
+                <div>
+                    <div class="score"><b>{{ stats.rating }}</b><span>очков рейтинга</span></div>
+                    <div class="rod" style="--w:{{ rank.share }}%"><i></i></div>
+                    <small>{% if rank.next %}<span>{{ rank.next }}</span>: <span>ещё {{ rank.left }} очков</span>{% else %}Выше звания нет{% endif %}</small>
+                    <dl class="stats"><div><dt>Процессов</dt><dd>{{ stats.total }}</dd></div><div><dt>Побед</dt><dd>{{ stats.wins }}</dd></div><div><dt>Поражений</dt><dd>{{ stats.losses }}</dd></div></dl>
+                </div>
+            </div>
+
+            <h3 class="gap orn">Активность</h3>
+            <p class="dim">Окна за четыре недели. В дни, когда вы судили, горит свет.</p>
+            <div class="days">{% for day, count in activity %}<i style="--n:{{ [count + 1, 5]|min if count else 0 }}" title="{{ day }}: {{ count }}"></i>{% endfor %}</div>
+
+            <h3 class="gap orn">Достижения</h3>
+            <ul class="medals">{% for key, (name, how) in achievements.items() %}<li{% if key in unlocked %} class="got"{% endif %}><img src="{{ url_for('static', filename='img/medal-' ~ key ~ '.webp') }}" alt="{{ 'Получено' if key in unlocked else 'Ещё не получено' }}" loading="lazy"><b>{{ name }}</b><span>{{ how }}</span></li>{% endfor %}</ul>
+
+            <h3 class="gap orn">История</h3>
             {% if processes %}
-            <ul class="list">
+            <ul class="cases">
                 {% for p in processes %}
-                <li><a href="/classic_court/process/{{ p.id }}"><span>{{ p.topic }}</span><span>
-                    {%- if not p.winner %}Не закончено{% else %}Выиграл {{ {'prosecutor': 'прокурор', 'advocate': 'адвокат'}[p.winner] }}{% if p.prediction %}, вы {{ 'угадали' if p.prediction == p.winner else 'ошиблись' }}{% endif %}{% endif -%}
-                </span></a></li>
+                {% set hit = p.prediction == p.winner %}
+                <li><a href="/classic_court/process/{{ p.id }}"><img src="{{ url_for('static', filename='img/' ~ {'intervention': 'events', 'player': 'role', 'debate': 'debate', 'chaos': 'chaos'}.get(p.mode, 'hall') ~ '.webp') }}" alt="" loading="lazy">
+                    <span><b>{{ p.topic }}</b><small><span>{{ modes[p.mode] }}</span>{% if p.created_at %}, {{ p.created_at.strftime('%d.%m.%Y') }}{% endif %}</small></span>
+                    {% if not p.winner %}<span class="dim">Не закончено</span>{% else %}<span><small>{% if p.mode == 'debate' %}Победила сторона {{ '«за»' if p.winner == 'prosecutor' else '«против»' }}{% else %}Выиграл {{ 'прокурор' if p.winner == 'prosecutor' else 'адвокат' }}{% endif %}</small>{% if p.prediction %}<b class="{{ 'hit' if hit else 'miss' }}">{% if p.mode == 'player' %}{{ 'Вы победили' if hit else 'Вы проиграли' }}{% else %}{{ 'Вы угадали' if hit else 'Вы ошиблись' }}{% endif %}</b>{% endif %}</span>{% endif %}</a></li>
                 {% endfor %}
             </ul>
             {% else %}
             <p class="dim">Вы ещё не судили ни одного дела.</p>
             {% endif %}
-            <a class="go" href="/select_mode" style="margin-top:24px">Новое дело</a>
+            <a class="go" href="/select_mode" style="margin-top:28px">Новое дело</a>
         </div>
     </section>
     {{ ui.footer() }}
@@ -126,7 +156,7 @@
             showToast('Ошибка генерации никнейма', 'error');
         })
         .finally(() => {
-            btn.textContent = 'Придумать случайный никнейм';
+            btn.textContent = 'Случайный';
             btn.classList.remove('is-loading');
             btn.disabled = false;
         });

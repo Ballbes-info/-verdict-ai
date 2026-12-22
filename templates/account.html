@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{# Состояния аккаунта: удалён, можно вернуть, заблокирован #}
+{% block title %}Аккаунт: BinaryClash{% endblock %}
+{% block content %}
+<div class="split">{{ ui.view('windows' if page == 'deleted' else 'role' if page == 'restore' else 'judge') }}<div class="col mid"><div>
+    {% if page == 'deleted' %}
+    <h1>Аккаунт удалён</h1>
+    <p>Если передумаете, войдите в течение {{ days }} дней, и всё вернётся.</p>
+    <div class="row" style="margin-top:22px"><a class="go" href="/">На главную</a></div>
+    {% elif page == 'restore' %}
+    <h1>Вы удалили аккаунт</h1>
+    <p>Дела, сценарии и рейтинг целы. Вернуть их можно до {{ until.strftime('%d.%m.%Y') }}.</p>
+    <form method="post" class="row" style="margin-top:22px"><button class="go">Вернуть аккаунт</button><a class="alt" href="/logout">Не нужно</a></form>
+    {% else %}
+    <h1>Вход закрыт</h1>
+    <p>Причина: {{ current_user.block_reason }}</p>
+    <p>{% if forever %}Срок не ограничен.{% else %}До {{ current_user.blocked_until.strftime('%d.%m.%Y') }}.{% endif %}</p>
+    {% if appeal and appeal.status == 'open' %}
+    <p class="dim" style="margin-top:22px">Ваша апелляция на рассмотрении.</p>
+    {% else %}
+    {% if appeal and appeal.status == 'rejected' %}<p class="form-error">Прошлую апелляцию отклонили.</p>{% endif %}
+    <form method="post" action="/appeal"><label>Почему решение ошибочно<textarea name="text" rows="4" maxlength="1000" required></textarea></label>
+        <button class="go" style="margin-top:20px">Подать апелляцию</button></form>
+    {% endif %}
+    <div class="links"><a class="quiet" href="/logout">Выйти</a></div>
+    {% endif %}
+</div></div></div>
+{% endblock %}

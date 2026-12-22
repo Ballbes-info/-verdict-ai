@@ -5,6 +5,14 @@
     'use strict';
 
     var BC = window.BC = {};
+    // Настройки игрока лежат в атрибутах <html>
+    var prefs = document.documentElement.dataset;
+    var SPEEDS = { slow: 1.8, normal: 1, fast: 0.4, instant: 0 };
+    var speedFactor = prefs.speed in SPEEDS ? SPEEDS[prefs.speed] : 1;
+    var volumeFactor = (prefs.volume === undefined ? 60 : +prefs.volume) / 60;
+    // Английские подписи для строк этого файла, их кладёт base.html
+    function say(text) { return (window.BC_TEXT || {})[text] || text; }
+
     BC.reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     /* ---------- Уведомления ---------- */
@@ -33,7 +41,7 @@
         var t = document.createElement('div');
         t.className = 'toast-message' + (ok ? ' toast-success' : '');
         t.setAttribute('role', ok ? 'status' : 'alert');
-        [['toast-title', title || (ok ? 'Готово' : 'Не получилось')], ['toast-text', message]].forEach(function (part) {
+        [['toast-title', title || say(ok ? 'Готово' : 'Не получилось')], ['toast-text', message]].forEach(function (part) {
             var el = document.createElement('div');
             el.className = part[0];
             el.textContent = part[1];
@@ -46,11 +54,15 @@
     };
     window.showToast = function (message, type) { return BC.toast(message, type); };
 
+    BC.achievements = function (names) {
+        (names || []).forEach(function (name) { BC.toast(name, 'success', say('Новое достижение')); });
+    };
+
     /* ---------- Печать реплики по буквам. Клик по залу или тексту показывает её сразу ---------- */
     var skip = false;
     BC.skip = function () { skip = true; };
     BC.type = function (el, text, speed) {
-        speed = speed || 22;
+        speed = (speed || 22) * speedFactor;
         skip = false;
         return new Promise(function (resolve) {
             var i = 0;
@@ -58,7 +70,7 @@
             el.classList.add('is-typing');
             (function tick() {
                 if (document.hidden && !skip) { setTimeout(tick, 400); return; }
-                i = BC.reduceMotion || skip ? text.length : i + 1;
+                i = BC.reduceMotion || skip || !speed ? text.length : i + 1;
                 el.textContent = text.slice(0, i);
                 if (i >= text.length) { el.classList.remove('is-typing'); resolve(); return; }
                 var ch = text.charAt(i - 1);
@@ -72,27 +84,27 @@
     BC.resend = function (button, url) {
         function lock(left) {
             button.disabled = true;
-            button.textContent = 'Ещё раз через ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+            button.textContent = say('Ещё раз через') + ' ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
             if (left > 0) { setTimeout(function () { lock(left - 1); }, 1000); return; }
             unlock();
         }
         function unlock() {
             button.disabled = false;
-            button.textContent = 'Прислать ещё раз';
+            button.textContent = say('Прислать ещё раз');
         }
         button.addEventListener('click', function () {
             button.disabled = true;
-            button.textContent = 'Отправляем…';
+            button.textContent = say('Отправляем…');
             fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
                     if (!data.success) throw new Error(data.error || 'Ошибка отправки');
                     lock(120);
-                    BC.toast('Код отправлен ещё раз', 'success');
+                    BC.toast(say('Код отправлен ещё раз'), 'success');
                 })
                 .catch(function (e) {
                     unlock();
-                    BC.toast(e instanceof TypeError ? 'Нет связи с сервером' : e.message);
+                    BC.toast(e instanceof TypeError ? say('Нет связи с сервером') : e.message);
                 });
         });
         lock(120);
@@ -102,7 +114,8 @@
     BC.play = function (id, volume) {
         var a = document.getElementById(id);
         if (!a) return;
-        a.volume = volume;
+        if (!volumeFactor) return;
+        a.volume = Math.min(1, volume * volumeFactor);
         try { a.currentTime = 0; } catch (e) {}
         var p = a.play();
         if (p && p.catch) p.catch(function () {});
@@ -115,7 +128,7 @@
         });
         BC.play('doorSound', 0.3);
         document.addEventListener('click', function (e) {
-            if (e.target.closest('button, .go, .alt, .first')) BC.play('gavelClick', 0.2);
+            if (e.target.closest('button, .go, .alt, .first, .soon a')) BC.play('gavelClick', 0.2);
         });
         initEasterEgg();
     });

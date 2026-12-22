@@ -162,6 +162,7 @@ def ask_model(model_id, system, user, max_tokens=1500, temperature=0.7):
         response.raise_for_status()
         choice = response.json()['choices'][0]
         text = _clean(choice['message'].get('content') or '')
+        cut = choice.get('finish_reason') == 'length'
     except requests.HTTPError as e:
         raise ModelError(_http_message(e.response.status_code)) from e
     except requests.exceptions.SSLError as e:
@@ -173,8 +174,11 @@ def ask_model(model_id, system, user, max_tokens=1500, temperature=0.7):
     except requests.RequestException as e:
         raise ModelError('нет связи с сервисом') from e
 
+    # Рассуждающая модель могла потратить весь лимит на мысли: даём ей ещё одну попытку
+    if cut and len(text) < 200 and max_tokens < 3000:
+        return ask_model(model_id, system, user, 3000, temperature)
     if not text:
         raise ModelError('модель прислала пустой ответ')
-    if choice.get('finish_reason') == 'length':
+    if cut:
         text = _trim_to_sentence(text)
     return text

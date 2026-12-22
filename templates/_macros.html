@@ -11,6 +11,11 @@
 <img src="{{ url_for('static', filename='img/' ~ name ~ '.webp') }}" alt="{{ alt }}"{% if style %} style="{{ style }}"{% endif %}>
 {%- endmacro %}
 
+{# Портрет в латунной раме #}
+{% macro portrait(name, avatar) -%}
+<div class="portrait">{% if avatar %}<img class="face" src="{{ avatar }}" alt="">{% else %}<div class="face-letter" aria-hidden="true">{{ name[0]|upper }}</div>{% endif %}</div>
+{%- endmacro %}
+
 {# Картинка слева от колонки с текстом #}
 {% macro view(name) -%}
 <div class="view">{{ img(name) }}</div>
@@ -22,7 +27,9 @@
 
 {% macro footer() -%}
 <footer>
-    {% if current_user %}<a href="/about">О проекте</a><a href="/contact">Контакты</a>{% endif %}
+    {% if current_user %}<a href="/scenarios">Сценарии</a><a href="/rating">Рейтинг</a><a href="/settings">Настройки</a><a href="/about">О проекте</a><a href="/contact">Контакты</a>{% endif %}
+    {% if user_is_ceo %}<a href="/admin">Админка</a>{% endif %}
+    {% if prefs.lang == 'en' %}<a href="/lang/ru?back={{ request.path }}" lang="ru">Русский</a>{% else %}<a href="/lang/en?back={{ request.path }}" lang="en">English</a>{% endif %}
     <a href="https://github.com/Ballbes-info/-verdict-ai">GitHub</a>
     <span>BinaryClash, 2026</span>
 </footer>

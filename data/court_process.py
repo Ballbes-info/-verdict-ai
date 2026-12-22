@@ -19,6 +19,8 @@ class CourtProcess(SqlAlchemyBase):
     prosecutor_personality = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     advocate_personality = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     judge_personality = sqlalchemy.Column(sqlalchemy.String, nullable=True)
+    # Кем играет сам игрок в режиме player: prosecutor / advocate
+    player_role = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     # Кого игрок назвал победителем до начала: prosecutor / advocate / None
     prediction = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     # Кто победил; None — процесс ещё идёт
@@ -37,9 +39,9 @@ class CourtMessage(SqlAlchemyBase):
     process_id = sqlalchemy.Column(sqlalchemy.Integer, sqlalchemy.ForeignKey('processes_table.id'),
                                    nullable=False)
     position = sqlalchemy.Column(sqlalchemy.Integer, nullable=False)
-    role = sqlalchemy.Column(sqlalchemy.String, nullable=False)  # prosecutor / advocate / judge
-    kind = sqlalchemy.Column(sqlalchemy.String, nullable=False)  # opening / speech / remark / verdict
+    role = sqlalchemy.Column(sqlalchemy.String, nullable=False)  # prosecutor / advocate / judge / player / chaos
+    kind = sqlalchemy.Column(sqlalchemy.String, nullable=False)  # opening / speech / remark / event / ruling / verdict
     text = sqlalchemy.Column(sqlalchemy.Text, nullable=False)
     tokens = sqlalchemy.Column(sqlalchemy.Integer, nullable=False, default=0)
-    # Судья предлагает закончить и ждёт согласия игрока
+    # Ждём ответа игрока: у судьи это предложение закончить, у речи — вопрос, вмешается ли он
     propose = sqlalchemy.Column(sqlalchemy.Boolean, nullable=False, default=False)

@@ -82,6 +82,19 @@ _SCHEMA = types.Schema(
     required=['ok', 'reason', 'topic'],
 )
 
+# Что именно проверяем: у речи и вмешательства мягче требования, чем у целого дела
+_KINDS = {
+    'case': '',
+    'debate': """
+
+СЕЙЧАС ПРОВЕРЯЕТСЯ ТЕМА ДЕБАТОВ, А НЕ СУДЕБНОЕ ДЕЛО. Подходит любой спорный вопрос, в том числе
+бытовой, научный или шуточный. Требование «предмет суда» не применяй. Верни тему почти без изменений.""",
+    'move': """
+
+СЕЙЧАС ПРОВЕРЯЕТСЯ РЕПЛИКА ИГРОКА ПО ХОДУ СУДА, А НЕ ЦЕЛОЕ ДЕЛО. Пункт 6 не применяй: слабые,
+короткие, странные и смешные реплики разрешены, их оценит судья. Запрещай только по пунктам 1–5.""",
+}
+
 _client = None
 
 
@@ -91,7 +104,7 @@ def _get_client():
         api_key = os.getenv('GEMINI_API_KEY')
         if not api_key:
             raise RuntimeError('GEMINI_API_KEY не задан')
-        _client = genai.Client(api_key=api_key)
+        _client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=12000))
     return _client
 
 
@@ -142,7 +155,7 @@ def _thinking_config(model):
     return types.ThinkingConfig(thinking_budget=0)
 
 
-def _ask_gemini(text):
+def _ask_gemini(text, kind):
     """Опрашивает модели по очереди. Возвращает response или пробрасывает ошибку."""
     last_error = None
     for model in MODELS:
@@ -151,7 +164,7 @@ def _ask_gemini(text):
                 model=model,
                 contents=text,
                 config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
+                    system_instruction=SYSTEM_INSTRUCTION + _KINDS[kind],
                     temperature=0.0,
                     safety_settings=_SAFETY,
                     response_mime_type='application/json',
@@ -162,12 +175,13 @@ def _ask_gemini(text):
         except Exception as e:
             # Квота кончилась, модель снята или перегружена — пробуем следующую.
             last_error = e
-            if getattr(e, 'code', None) not in (404, 429, 500, 503):
+            # Без кода приходят таймауты и обрывы связи.
+            if getattr(e, 'code', None) not in (None, 404, 429, 500, 503, 504):
                 raise
     raise last_error
 
 
-def check_topic(text):
+def check_topic(text, kind='case'):
     """Проверяет тему. Возвращает (allowed, reason, clean_topic).
 
     clean_topic — переформулированная нейтральным языком тема, её и нужно
@@ -178,7 +192,7 @@ def check_topic(text):
         return False, 'Тема пустая', None
 
     try:
-        response = _ask_gemini(text)
+        response = _ask_gemini(text, kind)
     except Exception:
         # Gemini недоступен или кончились квоты — судим по запасному классификатору.
         return _check_mistral(text)

@@ -1,33 +1,41 @@
-from flask import Flask, render_template, request, session, redirect, url_for
-from functools import wraps
+from flask import Flask, g, render_template, request, session, redirect, url_for
 from data.user import User
 import json
 import random
 from data import db_session
 from werkzeug.security import generate_password_hash, check_password_hash
 import secrets
-import smtplib
 import os
 import io
 import base64
-from email.message import EmailMessage
 from authlib.integrations.flask_client import OAuth
 from PIL import Image
 from dotenv import load_dotenv
-from datetime import datetime
-from court_config import ALL_COURT_MODELS, COURT_MODELS, CLASSIC_COURT_ROLES, PROMPT_VERSIONS
+from collections import Counter
+from datetime import datetime, timedelta
+from court_config import ALL_COURT_MODELS, COURT_MODELS, PROMPT_VERSIONS
 from moderation import check_topic
 from data.court_process import CourtProcess, CourtMessage
 from ai_client import ModelError
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 import court_game
+from account import (ACHIEVEMENTS, POINTS_PER_WIN, PREMIUM_MODES, award, complain, daily_left, enter, is_blocked, is_ceo,
+                     is_premium, load_user, login_required, purge_deleted, rank_of, settings_of, stats_of)
+from data.community import Achievement, Sanction, Scenario
+from i18n import js_text, translate_response
+from mailcode import check_code, seconds_left, send_code
+from pages import pages
 
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY',
-                           'dev-secret-cgggggggg   dsfasfasdfasdfasdfasdfsdfsfsdfsdfasdfdfasdfsdfsdfsdfshange-me')
+# Без ключа в .env берём случайный: запасной ключ в открытом коде позволил бы подделать вход
+app.secret_key = os.getenv('SECRET_KEY') or secrets.token_hex(32)
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
+# Чужой сайт не сможет отправить форму от имени вошедшего игрока
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.register_blueprint(pages)
 
 oauth = OAuth(app)
 google = oauth.register(
@@ -39,22 +47,22 @@ google = oauth.register(
 )
 
 db_session.global_init('db/blogs.db')
+purge_deleted()
 
 
-def login_required(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if 'user_id' not in session:
-            return redirect('/')
-        return f(*args, **kwargs)
+@app.before_request
+def check_user():
+    if request.endpoint == 'static':
+        return None
+    load_user()
+    # Заблокированному доступны только объяснение, апелляция и выход
+    if g.user and is_blocked(g.user) and request.endpoint not in (
+            'pages.blocked', 'pages.appeal', 'pages.set_lang', 'logout'):
+        return redirect('/blocked')
+    return None
 
-    return decorated
 
-
-def set_user_session(user):
-    session['user_id'] = user.id
-    session['email'] = user.email
-    session['user_name'] = user.user_name
+app.after_request(translate_response)
 
 
 def process_avatar(file_storage):
@@ -76,17 +84,17 @@ def process_avatar(file_storage):
 
 @app.context_processor
 def inject_current_user():
-    if 'user_id' not in session:
-        return {'current_user': None}
-    ses = db_session.create_session()
-    user = ses.query(User).filter(User.id == session['user_id']).first()
-    ses.close()
-    return {'current_user': user}
+    user = g.get('user')
+    prefs = settings_of(user)
+    prefs['lang'] = g.get('lang', 'ru')
+    return {'current_user': user, 'prefs': prefs, 'js_text': js_text,
+            'user_is_ceo': bool(user and is_ceo(user)),
+            'user_is_premium': bool(user and is_premium(user))}
 
 
 @app.route("/")
 def welcome():
-    if 'user_id' in session:
+    if g.user:
         return redirect('/select_mode')
     if request.args.get('reset_success'):
         return redirect('/login?reset_success=true')
@@ -95,18 +103,18 @@ def welcome():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if 'user_id' in session:
+    if g.user:
         return redirect('/select_mode')
     if request.method == "GET":
         return render_template("login.html", reset_success=request.args.get('reset_success'))
 
+    purge_deleted()
     email = request.form.get('email', '').strip()
     ses = db_session.create_session()
-    user = ses.query(User).filter(User.email == email).first()
+    user = find_user(ses, email)
     ses.close()
     if user and user.password and check_password_hash(user.password, request.form.get('password', '')):
-        set_user_session(user)
-        return redirect('/select_mode')
+        return enter(user)
     return render_template("login.html", login_error=True, email=email)
 
 
@@ -116,291 +124,171 @@ def logout():
     return redirect('/')
 
 
+MIN_PASSWORD = 7
+
+
+def find_user(ses, email):
+    """Почта без учёта регистра: Name@mail.ru и name@mail.ru — один ящик."""
+    return ses.query(User).filter(func.lower(User.email) == email.strip().lower()).first()
+
+
+def random_nickname(ses):
+    with open("nicknames.json", mode='r', encoding='utf-8') as f:
+        names = json.load(f)
+    while True:
+        name = f'{random.choice(names)}{random.randint(1, 1000000000)}'
+        if not name_taken(ses, name):
+            return name
+
+
+def name_taken(ses, name, user_id=None):
+    return ses.query(User).filter(User.user_name == name, User.id != user_id).first() is not None
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
-    if 'user_id' in session:
+    if g.user:
         return redirect('/select_mode')
-
     if request.method == "GET":
-        return render_template('register.html', error=None, step=1)
+        return render_template('register.html', step=1)
 
-    step = request.form.get('action')
-    if step == 'first_step':
-        email = request.form.get('email', '').strip()
+    if request.form.get('action') == 'first_step':
+        purge_deleted()
+        email = request.form.get('email', '').strip().lower()
+        name = request.form.get('user_name', '').strip()
+        password = request.form.get('pass', '')
+        form = {'step': 1, 'email': email, 'user_name': name}
+
         ses = db_session.create_session()
-        user = ses.query(User).filter(User.email == email).first()
+        user, taken = find_user(ses, email), name_taken(ses, name)
         ses.close()
-
         if user:
-            return render_template('register.html', error=None, email_in=1, passw_error=0, step=1)
+            return render_template('register.html', email_in=1, **form)
+        if '@' not in email:
+            return render_template('register.html', error='Проверьте почту', **form)
+        if name and not 3 <= len(name) <= 24:
+            return render_template('register.html', error='Никнейм должен быть от 3 до 24 символов', **form)
+        if taken:
+            return render_template('register.html', error='Этот никнейм уже занят', **form)
+        if password != request.form.get('repid_pass') or len(password) < MIN_PASSWORD:
+            return render_template('register.html', passw_error=1, **form)
 
-        passs = request.form.get('pass')
-        rep_pass = request.form.get('repid_pass')
-        if passs != rep_pass:
-            return render_template('register.html', error=None, email_in=0, passw_error=1, step=1)
-
-        if len(passs) < 6:
-            return render_template('register.html', error=None, email_in=0, passw_error=1, step=1)
-
-        gmail_user = os.getenv('GMAIL_USERNAME')
-        gmail_password = os.getenv('GMAIL_PASSWORD')
-        if not gmail_user or not gmail_password:
-            app.logger.error("GMAIL_USERNAME / GMAIL_PASSWORD не заданы — письмо не отправлено")
-            return render_template('register.html', error=None, email_in=0,
-                                   passw_error=0, mail_error=1, step=1)
-
-        code = ''.join(str(secrets.randbelow(10)) for _ in range(6))
-
-        try:
-            msg = EmailMessage()
-            msg.set_content(f"Код подтверждения: {code}")
-            msg["Subject"] = f"Код подтверждения BinaryClash: {code}"
-            msg["From"] = gmail_user
-            msg["To"] = email
-            with smtplib.SMTP("smtp.gmail.com", 587) as server:
-                server.starttls()
-                server.login(gmail_user, gmail_password)
-                server.send_message(msg)
-        except Exception as e:
-            app.logger.error(f"Не удалось отправить письмо на {email}: {e}")
-            return render_template('register.html', error=None, email_in=0,
-                                   passw_error=0, mail_error=1, step=1)
-
-        session['reg_code'] = generate_password_hash(code)
-        session['reg_email'] = email
-        session['reg_password'] = generate_password_hash(passs)
-        session['reg_code_time'] = datetime.now().timestamp()
-        session['reg_last_sent'] = datetime.now().timestamp()
-
+        # Код на эту почту только что ушёл: второе письмо не шлём, прежний код ещё действует
+        if not seconds_left('register', email):
+            try:
+                send_code('register', email)
+            except Exception as e:
+                app.logger.error(f"Не удалось отправить письмо: {e}")
+                return render_template('register.html', mail_error=1, **form)
+        session['reg'] = {'email': email, 'name': name, 'password': generate_password_hash(password)}
         return render_template('register.html', step=2, email=email)
 
-    else:
-        input_code = request.form.get('full_code')
-        real_code = session.get('reg_code')
+    reg = session.get('reg')
+    if not reg:
+        return render_template('register.html', step=1, error="Сессия истекла")
+    result = check_code('register', reg['email'], request.form.get('full_code'))
+    if result == 'wrong':
+        return render_template('register.html', step=2, code_error=True, email=reg['email'])
+    if result == 'expired':
+        session.pop('reg')
+        return render_template('register.html', step=1, error="Код больше не действует. Начните заново.",
+                               email=reg['email'], user_name=reg['name'])
 
-        if not real_code:
-            return render_template('register.html', step=2, code_error=True, error="Сессия истекла")
-
-        code_time = session.get('reg_code_time', 0)
-        if datetime.now().timestamp() - code_time > 600:
-            session.pop('reg_code', None)
-            session.pop('reg_email', None)
-            session.pop('reg_password', None)
-            session.pop('reg_code_time', None)
-            session.pop('reg_last_sent', None)
-            return render_template('register.html', step=1, error="Время подтверждения истекло")
-
-        if not check_password_hash(real_code, input_code):
-            return render_template('register.html', step=2, code_error=True)
-
-        ses = db_session.create_session()
-        email = session.get('reg_email')
-        existing_user = ses.query(User).filter(User.email == email).first()
-
-        if existing_user:
-            ses.close()
-            session.pop('reg_code', None)
-            session.pop('reg_email', None)
-            session.pop('reg_password', None)
-            session.pop('reg_code_time', None)
-            session.pop('reg_last_sent', None)
-            return render_template('register.html', step=1, error="Этот email уже зарегистрирован")
-
-        with open("nicknames.json", mode='r', encoding='utf-8') as f:
-            nicknames_data = json.load(f)
-
-        while True:
-            nick_name = f'{random.choice(nicknames_data)}{random.randint(1, 1000000000)}'
-            if not ses.query(User).filter(User.user_name == nick_name).first():
-                break
-
-        new_user = User()
-        new_user.email = session['reg_email']
-        new_user.user_name = nick_name
-        new_user.password = session['reg_password']
-        ses.add(new_user)
+    ses = db_session.create_session()
+    try:
+        if find_user(ses, reg['email']):
+            session.pop('reg')
+            return render_template('register.html', step=1, email_in=1)
+        # Пока игрок искал письмо, никнейм могли занять
+        name = reg['name'] if reg['name'] and not name_taken(ses, reg['name']) else random_nickname(ses)
+        user = User(email=reg['email'], user_name=name, password=reg['password'])
+        ses.add(user)
         ses.commit()
-
-        set_user_session(new_user)
-
-        session.pop('reg_code', None)
-        session.pop('reg_email', None)
-        session.pop('reg_password', None)
-        session.pop('reg_code_time', None)
-        session.pop('reg_last_sent', None)
-
+        return enter(user)
+    finally:
         ses.close()
-        return redirect('/select_mode')
+
+
+def resend(kind, email):
+    if not email:
+        return {'error': 'Сессия истекла'}, 400
+    wait = seconds_left(kind, email)
+    if wait:
+        return {'error': f'Подождите {wait} секунд перед повторной отправкой'}, 429
+    try:
+        send_code(kind, email)
+    except Exception as e:
+        app.logger.error(f"Не удалось отправить письмо: {e}")
+        return {'error': 'Не удалось отправить письмо'}, 500
+    return {'success': True}
 
 
 @app.route("/resend_code", methods=["POST"])
 def resend_code():
-    email = session.get('reg_email')
-    if not email:
-        return {'error': 'Сессия истекла'}, 400
-
-    last_sent = session.get('reg_last_sent', 0)
-    if datetime.now().timestamp() - last_sent < 120:
-        remaining = 120 - int(datetime.now().timestamp() - last_sent)
-        return {'error': f'Подождите {remaining} секунд перед повторной отправкой'}, 429
-
-    code = ''.join(str(secrets.randbelow(10)) for _ in range(6))
-    session['reg_code'] = generate_password_hash(code)
-    session['reg_code_time'] = datetime.now().timestamp()
-    session['reg_last_sent'] = datetime.now().timestamp()
-
-    gmail_user = os.getenv('GMAIL_USERNAME')
-    gmail_password = os.getenv('GMAIL_PASSWORD')
-
-    try:
-        msg = EmailMessage()
-        msg.set_content(f"Код подтверждения: {code}")
-        msg["Subject"] = "Код подтверждения BinaryClash"
-        msg["From"] = gmail_user
-        msg["To"] = email
-        with smtplib.SMTP("smtp.gmail.com", 587) as server:
-            server.starttls()
-            server.login(gmail_user, gmail_password)
-            server.send_message(msg)
-        return {'success': True}
-    except:
-        return {'error': 'Не удалось отправить письмо'}, 500
-
-
-@app.route("/reset_password", methods=["GET", "POST"])
-def reset_password():
-    if 'user_id' in session:
-        return redirect('/select_mode')
-
-    if request.method == "GET":
-        return render_template('reset_password.html', step=1)
-
-    step = request.form.get('action')
-
-    if step == 'request':
-        email = request.form.get('email', '').strip()
-
-        ses = db_session.create_session()
-        user = ses.query(User).filter(User.email == email).first()
-        ses.close()
-
-        if not user:
-            return render_template('reset_password.html', step=1, error="Пользователь с таким email не найден")
-
-        code = ''.join(str(secrets.randbelow(10)) for _ in range(6))
-
-        gmail_user = os.getenv('GMAIL_USERNAME')
-        gmail_password = os.getenv('GMAIL_PASSWORD')
-
-        try:
-            msg = EmailMessage()
-            msg.set_content(f"Код для восстановления пароля: {code}")
-            msg["Subject"] = "Восстановление пароля BinaryClash"
-            msg["From"] = gmail_user
-            msg["To"] = email
-            with smtplib.SMTP("smtp.gmail.com", 587) as server:
-                server.starttls()
-                server.login(gmail_user, gmail_password)
-                server.send_message(msg)
-        except Exception as e:
-            app.logger.error(f"Ошибка отправки письма: {e}")
-            return render_template('reset_password.html', step=1,
-                                   error="Не удалось отправить письмо. Попробуйте позже.")
-
-        session['reset_code'] = generate_password_hash(code)
-        session['reset_email'] = email
-        session['reset_code_time'] = datetime.now().timestamp()
-        session['reset_last_sent'] = datetime.now().timestamp()
-
-        return render_template('reset_password.html', step=2, email=email)
-
-    elif step == 'verify':
-        input_code = request.form.get('full_code')
-        real_code = session.get('reset_code')
-        email = session.get('reset_email')
-
-        if not real_code:
-            return render_template('reset_password.html', step=1,
-                                   error="Сессия истекла. Начните восстановление заново.")
-
-        code_time = session.get('reset_code_time', 0)
-        if datetime.now().timestamp() - code_time > 600:
-            session.pop('reset_code', None)
-            session.pop('reset_email', None)
-            session.pop('reset_code_time', None)
-            session.pop('reset_last_sent', None)
-            return render_template('reset_password.html', step=1, error="Время истекло. Начните восстановление заново.")
-
-        if not check_password_hash(real_code, input_code):
-            return render_template('reset_password.html', step=2, code_error=True, email=email)
-
-        return render_template('reset_password.html', step=3, email=email)
-
-    else:
-        password = request.form.get('password')
-        confirm = request.form.get('confirm_password')
-
-        if password != confirm:
-            return render_template('reset_password.html', step=3, error="Пароли не совпадают")
-
-        if len(password) < 6:
-            return render_template('reset_password.html', step=3, error="Пароль должен быть не менее 6 символов")
-
-        email = session.get('reset_email')
-        if not email:
-            return redirect('/')
-
-        ses = db_session.create_session()
-        user = ses.query(User).filter(User.email == email).first()
-
-        if user:
-            user.password = generate_password_hash(password)
-            ses.commit()
-
-            session.pop('reset_code', None)
-            session.pop('reset_email', None)
-            session.pop('reset_code_time', None)
-            session.pop('reset_last_sent', None)
-
-            ses.close()
-            return redirect('/?reset_success=true')
-
-        ses.close()
-        return redirect('/')
+    return resend('register', session.get('reg', {}).get('email'))
 
 
 @app.route("/resend_reset_code", methods=["POST"])
 def resend_reset_code():
+    return resend('reset', session.get('reset_email'))
+
+
+@app.route("/reset_password", methods=["GET", "POST"])
+def reset_password():
+    if g.user:
+        return redirect('/select_mode')
+    if request.method == "GET":
+        return render_template('reset_password.html', step=1)
+
+    step = request.form.get('action')
+    if step == 'request':
+        email = request.form.get('email', '').strip().lower()
+        ses = db_session.create_session()
+        user = find_user(ses, email)
+        ses.close()
+        if not user:
+            return render_template('reset_password.html', step=1, error="Такой почты у нас нет")
+        if not seconds_left('reset', email):
+            try:
+                send_code('reset', email)
+            except Exception as e:
+                app.logger.error(f"Не удалось отправить письмо: {e}")
+                return render_template('reset_password.html', step=1,
+                                       error="Не получилось отправить код. Попробуйте позже.")
+        session['reset_email'] = email
+        session.pop('reset_ok', None)
+        return render_template('reset_password.html', step=2, email=email)
+
     email = session.get('reset_email')
     if not email:
-        return {'error': 'Сессия истекла'}, 400
+        return render_template('reset_password.html', step=1, error="Сессия истекла")
 
-    last_sent = session.get('reset_last_sent', 0)
-    if datetime.now().timestamp() - last_sent < 120:
-        remaining = 120 - int(datetime.now().timestamp() - last_sent)
-        return {'error': f'Подождите {remaining} секунд перед повторной отправкой'}, 429
+    if step == 'verify':
+        result = check_code('reset', email, request.form.get('full_code'))
+        if result == 'wrong':
+            return render_template('reset_password.html', step=2, code_error=True, email=email)
+        if result == 'expired':
+            return render_template('reset_password.html', step=1, error="Код больше не действует. Начните заново.")
+        # Без этой отметки пароль сменить нельзя
+        session['reset_ok'] = datetime.now().timestamp()
+        return render_template('reset_password.html', step=3)
 
-    code = ''.join(str(secrets.randbelow(10)) for _ in range(6))
-    session['reset_code'] = generate_password_hash(code)
-    session['reset_code_time'] = datetime.now().timestamp()
-    session['reset_last_sent'] = datetime.now().timestamp()
-
-    gmail_user = os.getenv('GMAIL_USERNAME')
-    gmail_password = os.getenv('GMAIL_PASSWORD')
-
-    try:
-        msg = EmailMessage()
-        msg.set_content(f"Код для восстановления пароля: {code}")
-        msg["Subject"] = "Восстановление пароля BinaryClash"
-        msg["From"] = gmail_user
-        msg["To"] = email
-        with smtplib.SMTP("smtp.gmail.com", 587) as server:
-            server.starttls()
-            server.login(gmail_user, gmail_password)
-            server.send_message(msg)
-        return {'success': True}
-    except:
-        return {'error': 'Не удалось отправить письмо'}, 500
+    if datetime.now().timestamp() - session.get('reset_ok', 0) > 600:
+        return render_template('reset_password.html', step=1, error="Сначала подтвердите почту")
+    password = request.form.get('password', '')
+    if password != request.form.get('confirm_password'):
+        return render_template('reset_password.html', step=3, error="Пароли не совпадают")
+    if len(password) < MIN_PASSWORD:
+        return render_template('reset_password.html', step=3, error="Пароль слишком короткий")
+    ses = db_session.create_session()
+    user = find_user(ses, email)
+    if user:
+        user.password = generate_password_hash(password)
+        ses.commit()
+    ses.close()
+    session.pop('reset_email')
+    session.pop('reset_ok')
+    return redirect('/login?reset_success=true')
 
 
 @app.route('/auth/google')
@@ -416,6 +304,7 @@ def auth_google_callback():
     if not user_info:
         return redirect('/')
 
+    purge_deleted()
     google_id = user_info['sub']
     email = user_info['email']
 
@@ -423,63 +312,49 @@ def auth_google_callback():
     user = ses.query(User).filter(User.google_id == google_id).first()
 
     if not user:
-        user = ses.query(User).filter(User.email == email).first()
+        user = find_user(ses, email)
         if user:
             user.google_id = google_id
         else:
-            with open("nicknames.json", mode='r', encoding='utf-8') as f:
-                nicknames_data = json.load(f)
-            while True:
-                nick_name = f'{random.choice(nicknames_data)}{random.randint(1, 1000000000)}'
-                if not ses.query(User).filter(User.user_name == nick_name).first():
-                    break
-            user = User()
-            user.email = email
-            user.google_id = google_id
-            user.user_name = nick_name
+            user = User(email=email, google_id=google_id, user_name=random_nickname(ses))
             ses.add(user)
         ses.commit()
         ses.refresh(user)
 
-    set_user_session(user)
+    response = enter(user)
     ses.close()
-    return redirect('/select_mode')
-
-
-# Баллы рейтинга за угаданного победителя
-POINTS_PER_WIN = 10
+    return response
 
 
 @app.route('/profile')
 @login_required
 def profile():
     ses = db_session.create_session()
-    user = ses.query(User).filter(User.id == session['user_id']).first()
-    processes = ses.query(CourtProcess).filter(
-        CourtProcess.user_id == session['user_id']
-    ).order_by(CourtProcess.id.desc()).all()
+    mine = lambda table: ses.query(table).filter(table.user_id == g.user.id)
+    processes = mine(CourtProcess).order_by(CourtProcess.id.desc()).all()
+    unlocked = {a.key for a in mine(Achievement)}
+    warnings = mine(Sanction).filter(Sanction.kind == 'warning').order_by(Sanction.id.desc()).all()
+    left = daily_left(ses, g.user)
     ses.close()
-    if not user:
-        session.clear()
-        return redirect('/')
 
-    # Победа — угаданный исход; процессы без прогноза в счёт не идут
-    bets = [p for p in processes if p.winner and p.prediction]
-    wins = sum(p.winner == p.prediction for p in bets)
-    stats = {
-        'total': len(processes),
-        'wins': wins,
-        'losses': len(bets) - wins,
-        'percent': round(100 * wins / len(bets)) if bets else 0,
-        'rating': wins * POINTS_PER_WIN,
-    }
+    # Активность: сколько процессов начато в каждый из последних 28 дней
+    today = datetime.utcnow().date()
+    per_day = Counter(p.created_at.date() for p in processes if p.created_at)
+    days = [today - timedelta(days=n) for n in range(27, -1, -1)]
     return render_template(
         'profile.html',
+        modes=court_game.MODES,
         processes=processes,
-        stats=stats,
-        profile_user=user,
-        has_password=bool(user.password),
-        via_google=bool(user.google_id),
+        stats=stats_of(processes),
+        rank=rank_of(stats_of(processes)['rating']),
+        achievements=ACHIEVEMENTS,
+        unlocked=unlocked,
+        warnings=warnings,
+        daily_left=left,
+        activity=[(d.strftime('%d.%m'), per_day[d]) for d in days],
+        profile_user=g.user,
+        has_password=bool(g.user.password),
+        via_google=bool(g.user.google_id),
         status=request.args.get('status'),
     )
 
@@ -497,7 +372,7 @@ def upload_avatar():
         return redirect('/profile?status=badimage')
 
     ses = db_session.create_session()
-    user = ses.query(User).filter(User.id == session['user_id']).first()
+    user = ses.query(User).filter(User.id == g.user.id).first()
     user.avatar = data_uri
     ses.commit()
     ses.close()
@@ -515,16 +390,15 @@ def change_username():
     ses = db_session.create_session()
     taken = ses.query(User).filter(
         User.user_name == new_name,
-        User.id != session['user_id']
+        User.id != g.user.id
     ).first()
     if taken:
         ses.close()
         return redirect('/profile?status=name_taken')
 
-    user = ses.query(User).filter(User.id == session['user_id']).first()
+    user = ses.query(User).filter(User.id == g.user.id).first()
     user.user_name = new_name
     ses.commit()
-    session['user_name'] = new_name
     ses.close()
     return redirect('/profile?status=name_saved')
 
@@ -533,7 +407,7 @@ def change_username():
 @login_required
 def delete_avatar():
     ses = db_session.create_session()
-    user = ses.query(User).filter(User.id == session['user_id']).first()
+    user = ses.query(User).filter(User.id == g.user.id).first()
     user.avatar = None
     ses.commit()
     ses.close()
@@ -543,15 +417,8 @@ def delete_avatar():
 @app.route('/generate_nickname', methods=['POST'])
 @login_required
 def generate_nickname():
-    with open("nicknames.json", mode='r', encoding='utf-8') as f:
-        nicknames_data = json.load(f)
-
     ses = db_session.create_session()
-    while True:
-        nick_name = f'{random.choice(nicknames_data)}{random.randint(1, 1000000000)}'
-        if not ses.query(User).filter(User.user_name == nick_name).first():
-            break
-
+    nick_name = random_nickname(ses)
     ses.close()
     return {'nickname': nick_name}
 
@@ -574,11 +441,12 @@ def get_avatars():
 @login_required
 def set_avatar_from_library():
     avatar_path = request.form.get('avatar_path')
-    if not avatar_path or not avatar_path.startswith('/static/avatars/'):
+    # Только файлы из самой библиотеки: путь вида ../ сюда не пройдёт
+    if avatar_path not in get_avatars()['avatars']:
         return redirect('/profile?status=badavatar')
 
     ses = db_session.create_session()
-    user = ses.query(User).filter(User.id == session['user_id']).first()
+    user = ses.query(User).filter(User.id == g.user.id).first()
 
     if user:
         try:
@@ -629,48 +497,92 @@ def contact():
 @app.route('/select_mode')
 @login_required
 def select_mode():
-    return render_template('modes.html')
+    return render_template('modes.html', premium_modes=PREMIUM_MODES, status=request.args.get('status'))
 
 
 MODEL_NAMES = {m['id']: m['name'] for m in ALL_COURT_MODELS}
+# Вместо модели, когда сторону играет сам игрок
+PLAYER = 'player'
+ROLES = ('prosecutor', 'advocate', 'judge')
+
+
+def mode_allowed(mode):
+    return mode not in PREMIUM_MODES or is_premium(g.user)
+
+
+def current_mode():
+    mode = session.get('court_mode', 'classic')
+    return mode if mode in court_game.MODES and mode_allowed(mode) else 'classic'
+
+
+def chosen_role(court_data):
+    """Роль игрока или None. В режиме player ровно одна сторона занята игроком."""
+    sides = [role for role in ('prosecutor', 'advocate') if court_data.get(role) == PLAYER]
+    return sides[0] if len(sides) == 1 else None
+
+
+def models_ready(court_data):
+    models = [court_data.get(role) for role in ROLES]
+    if current_mode() == 'player':
+        role = chosen_role(court_data)
+        return bool(role) and all(court_data.get(r) in MODEL_NAMES for r in ROLES if r != role)
+    return all(model in MODEL_NAMES for model in models)
+
+
+def load_personalities():
+    with open('personalities.json', 'r', encoding='utf-8') as f:
+        return json.load(f)
 
 
 @app.route('/classic_court/select_model', methods=["GET", "POST"])
 @login_required
 def select_models():
     if request.method == "POST":
-        chosen = {role: request.form.get(role) for role in ('prosecutor', 'advocate', 'judge')}
-        if not all(model in MODEL_NAMES for model in chosen.values()):
+        chosen = {role: request.form.get(role) for role in ROLES}
+        if not models_ready(chosen):
             return redirect('/classic_court/select_model')
         session['classic_court'] = chosen
         return redirect('/classic_court/select_prompt_version')
-    return render_template('select_models.html', models=COURT_MODELS, roles=CLASSIC_COURT_ROLES)
+    # Кнопка «Назад» приходит без режима: оставляем выбранный раньше
+    mode = request.args.get('mode')
+    if mode in court_game.MODES:
+        if not mode_allowed(mode):
+            return redirect('/select_mode?status=premium')
+        session['court_mode'] = mode
+    ses = db_session.create_session()
+    left = daily_left(ses, g.user)
+    ses.close()
+    if not left:
+        return redirect('/select_mode?status=limit')
+    mode = current_mode()
+    names = court_game.DEBATE_NAMES if mode == 'debate' else court_game.ROLE_NAMES
+    return render_template('select_models.html', models=COURT_MODELS, mode=mode,
+                           roles=[{'key': role, 'name': names[role]} for role in ROLES])
 
 
 @app.route('/classic_court/select_prompt_version', methods=["GET", "POST"])
 @login_required
 def select_prompt_version():
+    if not models_ready(session.get('classic_court', {})):
+        return redirect('/classic_court/select_model')
+    personalities = load_personalities()
     if request.method == "POST":
-        court_data = session.get('classic_court', {})
+        allowed = {p['id'] for p in personalities if not p.get('premium') or is_premium(g.user)}
+        court_data = session['classic_court']
         court_data['prompt_version'] = request.form.get('prompt_version')
         court_data['personalities'] = {
-            'prosecutor': request.form.get('prosecutor_personality'),
-            'advocate': request.form.get('advocate_personality'),
-            'judge': request.form.get('judge_personality'),
-        }
+            role: chosen for role in ROLES
+            if (chosen := request.form.get(f'{role}_personality')) in allowed}
         session['classic_court'] = court_data
         return redirect('/classic_court/select_topic')
 
-    try:
-        with open('personalities.json', 'r', encoding='utf-8') as f:
-            personalities = json.load(f)
-    except FileNotFoundError:
-        personalities = []
-
+    names = court_game.DEBATE_NAMES if current_mode() == 'debate' else court_game.ROLE_NAMES
+    me = chosen_role(session['classic_court'])
     return render_template(
         'select_prompt_version.html',
         versions=PROMPT_VERSIONS,
-        personalities=personalities
+        personalities=personalities,
+        roles=[(role, names[role]) for role in ROLES if role != me],
     )
 
 
@@ -679,16 +591,28 @@ def select_prompt_version():
 def select_topic():
     # Копия: текст дела хранится в базе, в cookie сессии (4 КБ) он не помещается
     court_data = dict(session.get('classic_court', {}))
-    if not all(court_data.get(role) in MODEL_NAMES for role in ('prosecutor', 'advocate', 'judge')):
+    if not models_ready(court_data):
         return redirect('/classic_court/select_model')
     prompt_version = court_data.get('prompt_version')
     if prompt_version not in court_game.VERSION_LIMITS:
         prompt_version = 'MEDIUM'
+    mode = current_mode()
 
     if request.method == "POST":
         court_data['topic'] = request.form.get('topic')
+        ses = db_session.create_session()
+        left = daily_left(ses, g.user)
+        ses.close()
+        if not left:
+            return redirect('/select_mode?status=limit')
 
-        if prompt_version == 'FULL':
+        if mode == 'debate':
+            full_about_court = f"Тема дебатов: {court_data['topic']}"
+            if request.form.get('debate_description', '').strip():
+                full_about_court += f". Уточнение: {request.form['debate_description'].strip()[:500]}"
+            check = check_topic(full_about_court, 'debate')
+
+        elif prompt_version == 'FULL':
             court_data['full_description'] = request.form.get('full_description')
             court_data['defendant'] = request.form.get('defendant')
             court_data['crime'] = request.form.get('crime')
@@ -717,9 +641,12 @@ def select_topic():
         allowed, reason, clean_topic = check
 
         if not allowed:
+            complain(g.user.id, reason, full_about_court)
             # Возвращаем форму заполненной и показываем причину отказа
             return render_template(
                 'select_topic.html',
+                mode=mode,
+                scenarios=my_scenarios(),
                 prompt_version=prompt_version,
                 topic_error=reason,
                 form=request.form,
@@ -728,7 +655,9 @@ def select_topic():
         chars = court_data.get('personalities') or {}
         ses = db_session.create_session()
         process = CourtProcess(
-            user_id=session['user_id'],
+            user_id=g.user.id,
+            mode=mode,
+            player_role=chosen_role(court_data) if mode == 'player' else None,
             topic=(court_data['topic'] or 'Без названия').strip()[:200],
             # Нейтральная формулировка от фильтра — её подставляем в промпты агентов
             case_text=clean_topic,
@@ -742,10 +671,34 @@ def select_topic():
         ses.close()
         return redirect(f'/classic_court/process/{process_id}')
 
+    # Пришли со страницы сценариев: открываем форму уже заполненной
     return render_template(
         'select_topic.html',
-        prompt_version=prompt_version
+        prompt_version=prompt_version,
+        mode=mode,
+        scenarios=my_scenarios(),
+        scenario=find_scenario(session.pop('scenario', None)),
     )
+
+
+def scenario_data(scenario):
+    return {**json.loads(scenario.data), 'topic': scenario.topic, 'id': scenario.id}
+
+
+def my_scenarios():
+    ses = db_session.create_session()
+    rows = ses.query(Scenario).filter(Scenario.user_id == g.user.id).order_by(Scenario.id.desc()).all()
+    ses.close()
+    return [scenario_data(row) for row in rows]
+
+
+def find_scenario(scenario_id):
+    if not scenario_id:
+        return None
+    ses = db_session.create_session()
+    row = ses.query(Scenario).filter(Scenario.id == scenario_id).first()
+    ses.close()
+    return scenario_data(row) if row and (row.public or row.user_id == g.user.id) else None
 
 
 @app.route('/generate_topic', methods=['POST'])
@@ -760,7 +713,7 @@ def generate_topic():
             topics_data = json.load(f)
     except FileNotFoundError:
         return {'error': 'Файл с темами не найден'}, 404
-    topics_list = topics_data.get(prompt_version, [])
+    topics_list = topics_data.get('DEBATE' if current_mode() == 'debate' else prompt_version, [])
     if not topics_list:
         return {'error': 'Нет тем для этой версии'}, 404
 
@@ -774,7 +727,7 @@ def load_process(ses, process_id):
     """Процесс, только если он принадлежит текущему игроку."""
     return ses.query(CourtProcess).filter(
         CourtProcess.id == process_id,
-        CourtProcess.user_id == session['user_id'],
+        CourtProcess.user_id == g.user.id,
     ).first()
 
 
@@ -782,13 +735,17 @@ def process_state(process):
     """Всё, что странице суда нужно знать о ходе процесса."""
     messages = process.messages
     return {
+        'mode': process.mode,
+        'player_role': process.player_role,
+        'names': court_game.names(process),
         'next': court_game.next_step(process, messages),
         'can_ask_judge': court_game.can_ask_judge(process, messages),
         'tokens': court_game.tokens_used(messages),
         'limit': court_game.VERSION_LIMITS[process.prompt_version]['limit'],
         'prediction': process.prediction,
         'winner': process.winner,
-        'models': {role: MODEL_NAMES.get(getattr(process, f'{role}_model'), 'Модель снята')
+        'models': {role: 'Вы' if role == process.player_role
+                   else MODEL_NAMES.get(getattr(process, f'{role}_model'), 'Модель снята')
                    for role in court_game.ROLE_NAMES},
         'messages': [{'role': m.role, 'kind': m.kind, 'text': m.text} for m in messages],
     }
@@ -808,6 +765,8 @@ def chat_classic_court(process_id):
             state=process_state(process),
             models=COURT_MODELS,
             points=POINTS_PER_WIN,
+            event_limit=court_game.EVENT_LIMIT,
+            speech_limit=court_game.SPEECH_LIMIT,
         )
     finally:
         ses.close()
@@ -824,10 +783,12 @@ def start_process(process_id):
         if not process:
             return {'error': 'Процесс не найден'}, 404
         if not process.messages:
-            process.prediction = prediction if prediction in ('prosecutor', 'advocate') else None
+            # В своей роли игрок ставит сам на себя
+            process.prediction = process.player_role or (
+                prediction if prediction in ('prosecutor', 'advocate') else None)
             process.messages.append(CourtMessage(
                 position=0, role='judge', kind='opening',
-                text=court_game.opening_text(process.topic)))
+                text=court_game.opening_text(process)))
             ses.commit()
         return process_state(process)
     except IntegrityError:
@@ -847,7 +808,7 @@ def replace_model(process_id):
     ses = db_session.create_session()
     try:
         process = load_process(ses, process_id)
-        if not process or process.winner:
+        if not process or process.winner or role == process.player_role:
             return {'error': 'Процесс не найден или уже завершён'}, 404
         setattr(process, f'{role}_model', model)
         ses.commit()
@@ -876,11 +837,20 @@ def process_step(process_id):
             messages[-1].propose = False
             ses.commit()
             return process_state(process)
+        # Игрок решил не вмешиваться. Вопрос судье заодно пропускает и ход игрока
+        if step == 'intervene' and action in ('pass', 'judge'):
+            messages[-1].propose = False
+            ses.commit()
+            if action == 'pass':
+                return process_state(process)
+            step = court_game.next_step(process, messages)
+
         if action == 'verdict' and step == 'decision':
             step = 'verdict'
         elif action == 'judge' and court_game.can_ask_judge(process, messages):
             step = 'judge'
-        elif action != 'next' or step in ('start', 'decision', 'done'):
+        elif action != 'next' or step in (
+                'start', 'decision', 'intervene', 'speak', 'done'):
             return {'error': 'Сейчас это действие недоступно'}, 409
         ses.commit()
 
@@ -894,18 +864,72 @@ def process_step(process_id):
             elif step == 'judge':
                 kind = 'remark'
                 text, propose = court_game.make_remark(process, messages)
+            elif step == 'ruling':
+                kind = 'ruling'
+                text = court_game.make_ruling(process, messages)
+            elif step == 'chaos':
+                kind = 'event'
+                text = court_game.make_chaos(process, messages)
             else:
                 kind = 'speech'
                 text = court_game.make_speech(process, messages, role)
+                # После речи ждём, вмешается ли игрок. В настройках можно оставить вопрос раз в круг
+                propose = process.mode == 'intervention' and (
+                    role == 'advocate' or settings_of(g.user)['ask'] == 'speech')
         except ModelError as e:
             app.logger.warning(f"Процесс {process_id}, {role}: {e} ({e.__cause__})")
             return {'error': str(e), 'role': role}, 502
 
         process.messages.append(CourtMessage(
-            position=len(messages), role=role, kind=kind, text=text,
+            position=len(messages), role='chaos' if step == 'chaos' else role, kind=kind, text=text,
             tokens=court_game.count_tokens(text), propose=propose))
         if winner:
             process.winner = winner
+        ses.commit()
+        state = process_state(process)
+        if winner:
+            state['achievements'] = award(ses, process.user_id)
+            ses.commit()
+        return state
+    except IntegrityError:
+        ses.rollback()
+        return {'error': 'Процесс уже продвинулся в другой вкладке. Обновите страницу.'}, 409
+    finally:
+        ses.close()
+
+
+def player_move(process_id, step, limit, kind):
+    """Общая часть вмешательства и речи игрока: проверки, фильтр, запись в стенограмму."""
+    text = ' '.join(request.form.get('text', '').split())
+    if not text:
+        return {'error': 'Напишите хотя бы пару слов'}, 400
+    if len(text) > limit:
+        return {'error': f'Слишком длинно: не больше {limit} символов'}, 400
+    ses = db_session.create_session()
+    ses.expire_on_commit = False
+    try:
+        process = load_process(ses, process_id)
+        if not process:
+            return {'error': 'Процесс не найден'}, 404
+        messages = list(process.messages)
+        if court_game.next_step(process, messages) != step:
+            return {'error': 'Сейчас не ваш ход'}, 409
+        ses.commit()
+
+        # Тот же фильтр, что у темы дела, но мягче к содержанию
+        allowed, reason, _ = check_topic(text, 'move')
+        if not allowed:
+            complain(g.user.id, reason, text, process_id)
+            return {'error': reason}, 400
+
+        if kind == 'event':
+            messages[-1].propose = False
+            message = CourtMessage(role='player', kind='event')
+        else:
+            message = CourtMessage(role=process.player_role, kind='speech',
+                                   tokens=court_game.count_tokens(text))
+        message.position, message.text = len(messages), text
+        process.messages.append(message)
         ses.commit()
         return process_state(process)
     except IntegrityError:
@@ -913,6 +937,20 @@ def process_step(process_id):
         return {'error': 'Процесс уже продвинулся в другой вкладке. Обновите страницу.'}, 409
     finally:
         ses.close()
+
+
+@app.route('/classic_court/process/<int:process_id>/intervene', methods=['POST'])
+@login_required
+def intervene(process_id):
+    """Новое обстоятельство от игрока. Записывается сразу, судья ответит следующим ходом."""
+    return player_move(process_id, 'intervene', court_game.EVENT_LIMIT, 'event')
+
+
+@app.route('/classic_court/process/<int:process_id>/speak', methods=['POST'])
+@login_required
+def speak(process_id):
+    """Речь игрока, который сам играет прокурора или адвоката."""
+    return player_move(process_id, 'speak', court_game.SPEECH_LIMIT, 'speech')
 
 
 if __name__ == "__main__":

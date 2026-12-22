@@ -5,10 +5,13 @@
 <div class="flow"><section style="padding-top:104px">
     <h1>Кто будет спорить?</h1>
     <p class="dim">Выберите место, потом модель для него.</p>
+    {% if mode == 'player' %}
+    <label style="max-width:340px">Кем будете вы<select id="myRole"><option value="prosecutor">Прокурор</option><option value="advocate">Адвокат</option></select></label>
+    {% endif %}
 
     <div class="seats">
         {% for role in roles %}
-        <button type="button" data-role="{{ role.key }}" aria-pressed="false">{{ ui.img(role.key) }}<strong>{{ role.name }}</strong><span class="model">Место свободно</span></button>
+        <button type="button" data-role="{{ role.key }}" aria-pressed="false">{{ ui.img(role.key) }}<strong>{{ role.name }}</strong><span class="model"></span></button>
         {% endfor %}
     </div>
 
@@ -24,7 +27,7 @@
         <tbody id="models">
             {% for m in models %}
             <tr data-id="{{ m.id }}" data-name="{{ m.name }}" data-speed="{{ m.speed_cls }}" data-strength="{{ m.strength }}" data-service="{{ m.service }}" data-tokens="{{ m.tokens }}">
-                <td><button type="button">{{ m.name }} <small></small></button></td><td class="hide">{{ m.service }}</td><td>{{ m.strength }} из 5</td><td>{{ m.speed }}</td><td class="hide">{{ m.tokens }}</td></tr>
+                <td><button type="button">{{ m.name }} <small></small></button></td><td class="hide">{{ m.service }}</td><td><span class="pips" role="img" aria-label="{{ m.strength }} из 5" title="{{ m.strength }} из 5">{% for n in range(5) %}<i{% if n < m.strength %} class="on"{% endif %}></i>{% endfor %}</span></td><td>{{ m.speed }}</td><td class="hide">{{ m.tokens }}</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -38,13 +41,27 @@
 </div>
 <script>
 (function () {
-    var NAMES = { prosecutor: 'прокурор', advocate: 'адвокат', judge: 'судья' };
+    var NAMES = {};
+    {% for role in roles %}NAMES['{{ role.key }}'] = '{{ role.name|lower }}';
+    {% endfor %}
     var COLORS = { prosecutor: 'var(--pro)', advocate: 'var(--adv)', judge: 'var(--lamp)' };
     var seats = Array.from(document.querySelectorAll('.seats button'));
     var rows = Array.from(document.querySelectorAll('#models tr'));
     var filters = Array.from(document.querySelectorAll('[data-filter]'));
     var form = document.querySelector('form.next');
     var active = seats[0].dataset.role;
+    var myRole = document.getElementById('myRole');
+    var favourite = {{ prefs.model|tojson }};
+
+    // В режиме «Игрок в роли» на одном месте сидит сам игрок
+    function sit() {
+        ['prosecutor', 'advocate'].forEach(function (role) {
+            if (role === myRole.value) form.elements[role].value = 'player';
+            else if (form.elements[role].value === 'player') form.elements[role].value = known(favourite);
+        });
+        active = myRole.value === 'prosecutor' ? 'advocate' : 'prosecutor';
+    }
+    function known(id) { return rows.some(function (r) { return r.dataset.id === id; }) ? id : ''; }
 
     function paint() {
         seats.forEach(function (s) {
@@ -52,7 +69,7 @@
             var row = rows.find(function (r) { return r.dataset.id === form.elements[role].value; });
             s.style.setProperty('--c', COLORS[role]);
             s.setAttribute('aria-pressed', role === active);
-            s.querySelector('.model').textContent = row ? row.dataset.name : 'Место свободно';
+            s.querySelector('.model').textContent = form.elements[role].value === 'player' ? 'Здесь сидите вы' : row ? row.dataset.name : 'Место свободно';
         });
         document.getElementById('models').style.setProperty('--c', COLORS[active]);
         rows.forEach(function (r) {
@@ -69,7 +86,7 @@
         document.getElementById('nothing').hidden = rows.some(function (r) { return !r.hidden; });
     }
 
-    seats.forEach(function (s) { s.addEventListener('click', function () { active = s.dataset.role; paint(); }); });
+    seats.forEach(function (s) { s.addEventListener('click', function () { if (form.elements[s.dataset.role].value !== 'player') active = s.dataset.role; paint(); }); });
     rows.forEach(function (r) {
         r.addEventListener('click', function () {
             form.elements[active].value = r.dataset.id;
@@ -84,6 +101,9 @@
         filters.forEach(function (f) { f.value = ''; });
         filter();
     });
+    // Модель по умолчанию из настроек
+    seats.forEach(function (s) { form.elements[s.dataset.role].value = known(favourite); });
+    if (myRole) { sit(); myRole.addEventListener('change', function () { sit(); paint(); }); }
     paint();
 })();
 </script>

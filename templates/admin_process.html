@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{% block title %}{{ p.topic }}: BinaryClash{% endblock %}
+{% block content %}
+<div class="flow"><section class="text" style="padding-top:104px;padding-right:0;box-sizing:content-box">
+    <h1>{{ p.topic }}</h1>
+    <p class="dim">Играет {{ owner.user_name if owner else 'удалённый игрок' }}, {{ p.created_at.strftime('%d.%m.%Y') }}</p>
+    <p>{{ p.case_text }}</p>
+    <div class="talk" style="margin-top:28px">{% for m in messages %}<p class="{{ m.role }}"><b>{{ 'Вердикт' if m.kind == 'verdict' else names[m.role] }}.</b> {{ m.text }}</p>{% endfor %}</div>
+    <div class="row" style="margin-top:24px"><a class="alt" href="/admin#complaints">Назад</a><a class="alt" href="/classic_court/process/{{ p.id }}/export">Скачать стенограмму</a></div>
+    </section>
+    {{ ui.footer() }}
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="{{ prefs.lang }}" data-theme="{{ prefs.theme }}" data-speed="{{ prefs.speed }}" data-volume="{{ prefs.volume }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% if prefs.lang == 'en' %}<script>window.BC_TEXT = {{ js_text()|tojson }};</script>{% endif %}
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </head>
 <body>
@@ -16,8 +17,10 @@
     <a class="logo" id="logo" href="/">BinaryClash</a>
     {% if current_user %}
     <a href="/select_mode"{% if path.startswith(('/select_mode', '/classic_court')) %} aria-current="page"{% endif %}>Играть</a>
+    <a class="extra" href="/scenarios"{% if path == '/scenarios' %} aria-current="page"{% endif %}>Сценарии</a>
+    <a class="extra" href="/rating"{% if path == '/rating' %} aria-current="page"{% endif %}>Рейтинг</a>
     <a class="extra" href="/about"{% if path == '/about' %} aria-current="page"{% endif %}>О проекте</a>
-    <a class="extra" href="/contact"{% if path == '/contact' %} aria-current="page"{% endif %}>Контакты</a>
+    {% if user_is_ceo %}<a class="extra" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Админка</a>{% endif %}
     <a class="who" href="/profile"{% if path == '/profile' %} aria-current="page"{% endif %}>
         {% if current_user.avatar %}<img src="{{ current_user.avatar }}" alt="">{% endif %}{{ current_user.user_name }}</a>
     {% else %}

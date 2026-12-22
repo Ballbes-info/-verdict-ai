@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{% block title %}Настройки: BinaryClash{% endblock %}
+{% macro options(name, items) %}<select name="{{ name }}">{% for key, text in items %}<option value="{{ key }}"{% if prefs[name] == key %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>{% endmacro %}
+{% block content %}
+{% if saved %}<div class="toast-container">{{ ui.toast('Новые настройки уже работают', 'Сохранено', 'success') }}</div>{% endif %}
+<div class="split">{{ ui.view('gavel') }}<div class="col">
+    <h1>Настройки</h1>
+    <form method="post">
+        <h3 class="orn" style="margin-top:14px">Сайт</h3>
+        <label>Язык интерфейса{{ options('lang', [('ru', 'Русский'), ('en', 'English')]) }}</label>
+        <span class="hint">Модели в суде всегда говорят по-русски.</span>
+        <label>Тема{{ options('theme', [('dark', 'Ночь'), ('light', 'День')]) }}</label>
+        <label>Громкость<input type="range" name="volume" min="0" max="100" step="5" value="{{ prefs.volume }}"></label>
+
+        <h3 class="gap orn">Суд</h3>
+        <label>Скорость речи{{ options('speed', [('slow', 'Медленно'), ('normal', 'Обычно'), ('fast', 'Быстро'), ('instant', 'Сразу весь текст')]) }}</label>
+        <label>Модель по умолчанию<select name="model"><option value="">Выбирать каждый раз</option>{% for m in models %}<option value="{{ m.id }}"{% if prefs.model == m.id %} selected{% endif %}>{{ m.name }} ({{ m.service }})</option>{% endfor %}</select></label>
+        <label>Персонаж по умолчанию<select name="personality"><option value="none">Без характера</option>{% for p in personalities %}<option value="{{ p.id }}"{% if p.premium and not user_is_premium %} disabled{% elif prefs.personality == p.id %} selected{% endif %}>{{ p.name }}. {{ p.description }}{% if p.premium and not user_is_premium %} (премиум){% endif %}</option>{% endfor %}</select></label>
+
+        <h3 class="gap orn">Вмешательства</h3>
+        <label>Когда спрашивать{{ options('ask', [('speech', 'После каждой речи'), ('round', 'Раз в круг, после адвоката')]) }}</label>
+        <label class="check"><input type="checkbox" name="autoskip"{% if prefs.autoskip %} checked{% endif %}><span>Пропускать мой ход через 5 секунд</span></label>
+        <div class="next"><button class="go" type="submit">Сохранить</button></div>
+    </form>
+
+    <form method="post" action="/account/delete" id="delete" class="gap">
+        <h3 class="orn">Удалить аккаунт</h3>
+        <p class="dim">Передумать можно в течение {{ restore_days }} дней: просто войдите снова. Потом сотрём всё, вместе с делами и сценариями.</p>
+        {% if error == 'confirm' %}<p class="form-error" role="alert">{{ 'Пароль не подходит.' if current_user.password else 'Никнейм не совпадает.' }}</p>{% endif %}
+        {% if current_user.password %}<label>Пароль<input type="password" name="confirm" autocomplete="current-password" required></label>
+        {% else %}<label>Введите свой никнейм<input name="confirm" autocomplete="off" required></label>{% endif %}
+        <button class="alt" type="submit" style="margin-top:18px">Удалить аккаунт</button>
+    </form>
+</div></div>
+{% endblock %}

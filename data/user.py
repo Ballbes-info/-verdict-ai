@@ -12,3 +12,10 @@ class User(SqlAlchemyBase):
     google_id = sqlalchemy.Column(sqlalchemy.String, unique=True, nullable=True)
     avatar = sqlalchemy.Column(sqlalchemy.Text, nullable=True)
     created_at = sqlalchemy.Column(sqlalchemy.DateTime, default=datetime.datetime.utcnow)
+    # JSON с настройками, см. account.DEFAULT_SETTINGS
+    settings = sqlalchemy.Column(sqlalchemy.Text, nullable=True)
+    premium_until = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)
+    blocked_until = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)
+    block_reason = sqlalchemy.Column(sqlalchemy.String, nullable=True)
+    # Когда игрок удалил аккаунт; ещё 5 дней его можно вернуть
+    deleted_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)

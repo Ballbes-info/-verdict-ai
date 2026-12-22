@@ -1,18 +1,27 @@
 {% extends "base.html" %}
 {% import '_macros.html' as ui with context %}
 {% block title %}Режимы: BinaryClash{% endblock %}
+{% macro play(mode) %}<b class="go">{{ 'Нужен премиум' if mode in premium_modes and not user_is_premium else 'Играть' }}</b>{% endmacro %}
 {% block content %}
+{% if status in ('premium', 'limit', 'scenario') %}<div class="toast-container">
+    {% if status == 'premium' %}{{ ui.toast('Этот режим открыт только с премиумом. Его выдаёт администратор.', 'Зал закрыт') }}
+    {% elif status == 'limit' %}{{ ui.toast('На сегодня процессы закончились. Приходите завтра.', 'Суд закрыт') }}
+    {% else %}{{ ui.toast('Теперь выберите режим, дело подставится само.', 'Сценарий взят', 'success') }}{% endif %}
+</div>{% endif %}
 <div class="flow"><section style="padding-top:110px">
     <h1>Какой будет суд?</h1>
-    <a class="first" href="/classic_court/select_model">{{ ui.img('hall') }}<span>
+    <a class="first" href="/classic_court/select_model?mode=classic">{{ ui.img('hall') }}<span>
         <h2 class="jud">Классический суд</h2>
         <p>Прокурор против адвоката, без вмешательств. Судья следит за спором и сам предложит вынести вердикт.</p>
-        <b class="go" style="margin-top:20px">Играть</b></span></a>
+        {{ play('classic') }}</span></a>
     <div class="soon">
-        <div>{{ ui.img('events') }}<h3>Суд с вмешательством</h3><p class="dim">После каждой реплики ваш ход: подбросьте улику или смените свидетеля. Скоро.</p></div>
-        <div>{{ ui.img('role') }}<h3>Игрок в роли</h3><p class="dim">Место прокурора свободно. Садитесь и спорьте с нейросетью сами. Скоро.</p></div>
-        <div>{{ ui.img('debate') }}<h3>Дебаты</h3><p class="dim">Две модели и любая тема. Судьи нет, решаете вы. Скоро.</p></div>
-        <div>{{ ui.img('chaos') }}<h3>Хаос-суд</h3><p class="dim">Каждые четыре реплики происходит что-нибудь непредвиденное. Скоро.</p></div>
+        {% for mode, img, name, text in [
+            ('intervention', 'events', 'Суд с вмешательством', 'После речи ваш ход: подбросьте улику или приведите свидетеля. Примут ли это, решит судья.'),
+            ('player', 'role', 'Игрок в роли', 'Садитесь на место прокурора или адвоката и спорьте с нейросетью сами.'),
+            ('debate', 'debate', 'Дебаты', 'Одна модель за, другая против. Никто не обвиняется, тема любая.'),
+            ('chaos', 'chaos', 'Хаос-суд', 'Каждые четыре реплики случается что-нибудь непредвиденное.')] %}
+        <a href="/classic_court/select_model?mode={{ mode }}">{{ ui.img(img) }}<h3 class="jud">{{ name }}</h3><p>{{ text }}</p>{{ play(mode) }}</a>
+        {% endfor %}
     </div></section>
     {{ ui.footer() }}
 </div>
