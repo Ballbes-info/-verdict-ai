@@ -626,5 +626,14 @@
  "Таких нет.": "None.",
  "Изменить срок блокировки": "Change the block",
  "Премиум, дней": "Premium, days",
- "Выдать премиум": "Grant premium"
+ "Выдать премиум": "Grant premium",
+ "Главный администратор": "Head administrator",
+ "Администраторы": "Administrators",
+ "Назначен администратором": "Made an administrator",
+ "Больше не администратор": "No longer an administrator",
+ "Админка выдана.": "Admin rights granted.",
+ "Админка снята.": "Admin rights removed.",
+ "На это действие нет прав.": "You are not allowed to do this.",
+ "Снять админку": "Remove admin rights",
+ "Выдать админку": "Make administrator"
 }

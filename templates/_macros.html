@@ -29,7 +29,7 @@
 <footer>
     {% if current_user %}<a href="/scenarios">Сценарии</a><a href="/rating">Рейтинг</a><a href="/settings">Настройки</a>{% else %}<a href="/demo">Послушать суд</a>{% endif %}
     <a href="/about">О проекте</a><a href="/contact">Контакты</a><a href="/privacy">Правила и данные</a>
-    {% if user_is_ceo %}<a href="/admin">Админка</a>{% endif %}
+    {% if user_is_admin %}<a href="/admin">Админка</a>{% endif %}
     {% if prefs.lang == 'en' %}<a href="/lang/ru?back={{ request.path }}" lang="ru">Русский</a>{% else %}<a href="/lang/en?back={{ request.path }}" lang="en">English</a>{% endif %}
     <a href="https://github.com/Ballbes-info/-verdict-ai">GitHub</a>
     <span>BinaryClash, 2026</span>

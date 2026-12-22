@@ -22,7 +22,7 @@ from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 import court_game
 import guard
-from account import (ACHIEVEMENTS, POINTS_PER_WIN, PREMIUM_MODES, award, complain, daily_left, enter, is_blocked, is_ceo,
+from account import (ACHIEVEMENTS, POINTS_PER_WIN, PREMIUM_MODES, award, complain, daily_left, enter, is_admin, is_blocked,
                      is_premium, load_user, login_required, purge_deleted, rank_of, settings_of, stats_of)
 from data.community import Achievement, Sanction, Scenario
 from i18n import js_text, translate_response
@@ -118,7 +118,7 @@ def inject_current_user():
     prefs = settings_of(user)
     prefs['lang'] = g.get('lang', 'ru')
     return {'current_user': user, 'prefs': prefs, 'js_text': js_text,
-            'user_is_ceo': bool(user and is_ceo(user)),
+            'user_is_admin': bool(user and is_admin(user)),
             'user_is_premium': bool(user and is_premium(user))}
 
 

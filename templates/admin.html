@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% import '_macros.html' as ui with context %}
 {% block title %}Админка: BinaryClash{% endblock %}
-{% set kinds = {'warning': 'Предупреждение', 'block': 'Блокировка', 'unblock': 'Блокировка снята'} %}
+{% set kinds = {'warning': 'Предупреждение', 'block': 'Блокировка', 'unblock': 'Блокировка снята', 'admin': 'Назначен администратором', 'no_admin': 'Больше не администратор'} %}
 {% macro unblock(u) %}<form method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}"><button class="go" name="action" value="unblock">Разблокировать</button></form>{% endmacro %}
 {% block content %}
-{% set done = {'warning': 'Предупреждение отправлено.', 'block': 'Игрок заблокирован.', 'unblock': 'Игрок разблокирован.', 'premium': 'Премиум выдан.', 'no_premium': 'Премиум отключён.', 'days': 'Укажите число дней от 1 до 3650.'} %}
-{% if status in done %}<div class="toast-container">{{ ui.toast(done[status], 'Не получилось' if status == 'days' else 'Готово', 'error' if status == 'days' else 'success') }}</div>{% endif %}
+{% set done = {'warning': 'Предупреждение отправлено.', 'block': 'Игрок заблокирован.', 'unblock': 'Игрок разблокирован.', 'premium': 'Премиум выдан.', 'no_premium': 'Премиум отключён.', 'days': 'Укажите число дней от 1 до 3650.', 'admin': 'Админка выдана.', 'no_admin': 'Админка снята.', 'denied': 'На это действие нет прав.'} %}
+{% if status in done %}<div class="toast-container">{{ ui.toast(done[status], 'Не получилось' if status in ('days', 'denied') else 'Готово', 'error' if status in ('days', 'denied') else 'success') }}</div>{% endif %}
 <div class="flow"><section style="padding-top:104px">
     <h1>Админка</h1>
     <dl class="stats"><div><dt>Игроков</dt><dd>{{ counts.users }}</dd></div><div><dt>Процессов</dt><dd>{{ counts.processes }}</dd></div></dl>
+
+    <h2 class="gap orn">Администраторы</h2>
+    <ul class="list">{% for u in admins %}<li><a href="/admin?q={{ u.email|urlencode }}#users"><span>{{ u.user_name }}</span><span class="dim">{{ 'Главный администратор' if is_ceo(u) else 'Администратор' }}</span></a></li>{% endfor %}</ul>
 
     <h2 id="appeals" class="gap orn">Апелляции</h2>
     {% for a in appeals %}
@@ -37,9 +40,9 @@
     <form class="row"><input name="q" value="{{ q }}" placeholder="Никнейм или почта" aria-label="Поиск игрока" style="max-width:340px;margin:0"><button class="alt">Найти</button></form>
     {% for u in users %}
     <article class="case-card" id="user-{{ u.id }}"><div><h3>{{ u.user_name }}</h3><p class="dim">{{ u.email }}</p>
-        <p>{% if is_ceo(u) %}Администратор{% elif u.deleted_at %}Удаляет аккаунт{% elif is_blocked(u) %}<span class="pro">{% if u.blocked_until >= forever %}Заблокирован навсегда{% else %}Заблокирован до {{ u.blocked_until.strftime('%d.%m.%Y') }}{% endif %}</span>{% elif is_premium(u) %}<span class="jud">Премиум до {{ u.premium_until.strftime('%d.%m.%Y') }}</span>{% else %}Обычный игрок{% endif %}</p>
+        <p>{% if is_ceo(u) %}Главный администратор{% elif u.admin and not u.deleted_at %}<span class="jud">Администратор</span>{% elif u.deleted_at %}Удаляет аккаунт{% elif is_blocked(u) %}<span class="pro">{% if u.blocked_until >= forever %}Заблокирован навсегда{% else %}Заблокирован до {{ u.blocked_until.strftime('%d.%m.%Y') }}{% endif %}</span>{% elif is_premium(u) %}<span class="jud">Премиум до {{ u.premium_until.strftime('%d.%m.%Y') }}</span>{% else %}Обычный игрок{% endif %}</p>
         {% for s in history.get(u.id, []) %}<p class="dim">{{ s.created_at.strftime('%d.%m.%Y') }}. <span>{{ kinds[s.kind] }}</span>{% if s.reason %}: {{ s.reason }}{% endif %}</p>{% endfor %}</div>
-        {% if not is_ceo(u) %}
+        {% if not is_ceo(u) and (boss or not u.admin) %}
         {% if is_blocked(u) %}{{ unblock(u) }}{% endif %}
         <form class="admin-form" method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}">
             <label>Причина<input name="reason" maxlength="300"></label>
@@ -48,7 +51,9 @@
         <form class="row premium-form" method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}">
             <label>Премиум, дней<input type="number" name="days" value="{{ premium_days }}" min="1" max="{{ premium_max }}" required></label>
             <button class="alt" name="action" value="premium">Выдать премиум</button>
-            {% if is_premium(u) %}<button class="quiet" name="action" value="no_premium" formnovalidate>Забрать премиум</button>{% endif %}</form>
+            {% if is_premium(u) and not u.admin %}<button class="quiet" name="action" value="no_premium" formnovalidate>Забрать премиум</button>{% endif %}</form>
+        {% if boss and not is_blocked(u) and not u.deleted_at %}<form class="row" method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}">
+            {% if u.admin %}<button class="alt" name="action" value="no_admin">Снять админку</button>{% else %}<button class="alt" name="action" value="admin">Выдать админку</button>{% endif %}</form>{% endif %}
         {% endif %}</article>
     {% else %}<p class="dim">Никого не нашли.</p>{% endfor %}
     </section>

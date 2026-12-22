@@ -11,6 +11,7 @@
 | settings | TEXT | Настройки в JSON |
 | premium_until | DATETIME | До какого числа действует премиум |
 | blocked_until, block_reason | DATETIME, STRING | Блокировка и её причина |
+| admin | BOOLEAN | Назначен администратором (главный задаётся в CEO_EMAIL) |
 | deleted_at | DATETIME | Когда игрок удалил аккаунт; через 5 дней запись стирается |
 
 ## Таблица processes_table

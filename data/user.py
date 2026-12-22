@@ -16,6 +16,8 @@ class User(SqlAlchemyBase):
     settings = sqlalchemy.Column(sqlalchemy.Text, nullable=True)
     premium_until = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)
     blocked_until = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)
+    # Назначен главным администратором из админки
+    admin = sqlalchemy.Column(sqlalchemy.Boolean, nullable=True)
     block_reason = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     # Когда игрок удалил аккаунт; ещё 5 дней его можно вернуть
     deleted_at = sqlalchemy.Column(sqlalchemy.DateTime, nullable=True)

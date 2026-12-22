@@ -35,8 +35,8 @@
                 <dt>Вход</dt><dd>{% if via_google %}{{ 'Google или пароль' if has_password else 'Google' }}{% else %}По паролю{% endif %}</dd>
                 <dt>Номер</dt><dd>{{ profile_user.id }}</dd>
                 {% if profile_user.created_at %}<dt>С нами с</dt><dd>{{ profile_user.created_at.strftime('%d.%m.%Y') }}</dd>{% endif %}
-                <dt>Доступ</dt><dd>{% if user_is_ceo %}<span class="jud">Администратор</span>{% elif user_is_premium %}<span class="jud">Премиум до {{ profile_user.premium_until.strftime('%d.%m.%Y') }}</span>{% else %}Обычный игрок{% endif %}</dd>
-                <dt>На сегодня</dt><dd>{% if user_is_ceo %}Без ограничений{% else %}Осталось процессов: {{ daily_left }}{% endif %}</dd>
+                <dt>Доступ</dt><dd>{% if user_is_admin %}<span class="jud">Администратор</span>{% elif user_is_premium %}<span class="jud">Премиум до {{ profile_user.premium_until.strftime('%d.%m.%Y') }}</span>{% else %}Обычный игрок{% endif %}</dd>
+                <dt>На сегодня</dt><dd>{% if user_is_admin %}Без ограничений{% else %}Осталось процессов: {{ daily_left }}{% endif %}</dd>
             </dl>
             {% for w in warnings %}<p class="form-error">Предупреждение: {{ w.reason }}</p>{% endfor %}
             <form id="avatarForm" action="/profile/avatar" method="post" enctype="multipart/form-data" hidden><input type="file" name="avatar" id="avatarInput" accept="image/*"></form>

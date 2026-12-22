@@ -68,23 +68,28 @@ def login_required(f):
     return decorated
 
 
-def ceo_required(f):
+def admin_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not g.user or not is_ceo(g.user):
+        if not g.user or not is_admin(g.user):
             return redirect('/')
         return f(*args, **kwargs)
     return decorated
 
 
 def is_ceo(user):
-    """Почты администраторов заданы в .env: CEO_EMAIL=a@mail.ru,b@mail.ru"""
+    """Главный администратор: только он назначает других. Почты заданы в .env: CEO_EMAIL=a@mail.ru,b@mail.ru"""
     emails = {e.strip().lower() for e in os.getenv('CEO_EMAIL', '').split(',') if e.strip()}
     return user.email.lower() in emails
 
 
+def is_admin(user):
+    """Главный или назначенный им в админке."""
+    return is_ceo(user) or bool(user.admin)
+
+
 def is_premium(user):
-    return is_ceo(user) or bool(user.premium_until and user.premium_until > datetime.utcnow())
+    return is_admin(user) or bool(user.premium_until and user.premium_until > datetime.utcnow())
 
 
 def is_blocked(user):
@@ -98,7 +103,7 @@ def settings_of(user):
 
 def daily_left(ses, user):
     """Сколько процессов можно начать сегодня. У администратора предела нет."""
-    if is_ceo(user):
+    if is_admin(user):
         return math.inf
     today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     used = ses.query(CourtProcess).filter(

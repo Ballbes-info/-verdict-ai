@@ -75,7 +75,7 @@ class Sanction(SqlAlchemyBase):
     __tablename__ = 'sanctions_table'
     id = sa.Column(sa.Integer, primary_key=True)
     user_id = _user()
-    kind = sa.Column(sa.String, nullable=False)  # warning / block / unblock
+    kind = sa.Column(sa.String, nullable=False)  # warning / block / unblock / admin / no_admin
     reason = sa.Column(sa.String, nullable=False, default='')
     until = sa.Column(sa.DateTime, nullable=True)
     created_at = _now()

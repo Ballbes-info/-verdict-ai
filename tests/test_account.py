@@ -80,3 +80,32 @@ def test_premium_for_any_number_of_days(join):
         assert f"Премиум до {until.strftime('%d.%m.%Y')}" in player.get('/profile').text
     for wrong in ('0', '-5', '99999', 'abc', ''):
         assert 'status=days' in give(wrong)
+
+
+def test_only_ceo_gives_admin_rights(join):
+    boss, helper, second, player = join('ceo'), join('helper'), join('second'), join('simple')
+
+    def act(who, name, action, **data):
+        uid = boss.get(f'/admin?q={name}@').text.split('id="user-')[1].split('"')[0]
+        return who.post(f'/admin/user/{uid}', data={'action': action, **data}).location or ''
+
+    act(player, 'simple', 'admin')   # сам себе
+    assert player.get('/admin').status_code == 302
+    assert 'status=admin' in act(boss, 'helper', 'admin') and 'status=admin' in act(boss, 'second', 'admin')
+    assert 'Админка' in helper.get('/profile').text
+    page = helper.get('/admin').text
+    assert 'Предупредить' in page and 'Выдать админку' not in page and 'Снять админку' not in page
+    # Назначенный модерирует игроков, но не раздаёт права и не трогает других администраторов
+    assert 'status=denied' in act(helper, 'simple', 'admin')
+    assert player.get('/admin').status_code == 302
+    for name in ('second', 'ceo', 'helper'):
+        for action in ('block', 'no_admin'):
+            assert 'status=denied' in act(helper, name, action)
+    assert second.get('/admin').status_code == boss.get('/admin').status_code == 200
+    assert 'status=warning' in act(helper, 'simple', 'warning')
+    # Снятие действует сразу, а блокировка забирает права насовсем
+    act(boss, 'helper', 'no_admin')
+    assert helper.get('/admin').status_code == 302
+    act(boss, 'second', 'block', days='1')
+    act(boss, 'second', 'unblock')
+    assert second.get('/admin').status_code == 302

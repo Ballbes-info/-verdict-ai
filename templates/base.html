@@ -31,7 +31,7 @@
     <a class="extra" href="/scenarios"{% if path == '/scenarios' %} aria-current="page"{% endif %}>Сценарии</a>
     <a class="extra" href="/rating"{% if path == '/rating' %} aria-current="page"{% endif %}>Рейтинг</a>
     <a class="extra" href="/about"{% if path == '/about' %} aria-current="page"{% endif %}>О проекте</a>
-    {% if user_is_ceo %}<a class="extra" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Админка</a>{% endif %}
+    {% if user_is_admin %}<a class="extra" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Админка</a>{% endif %}
     <a class="who" href="/profile"{% if path == '/profile' %} aria-current="page"{% endif %}>
         {% if current_user.avatar %}<img src="{{ current_user.avatar }}" alt="">{% endif %}{{ current_user.user_name }}</a>
     {% else %}

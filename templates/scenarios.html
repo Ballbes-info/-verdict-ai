@@ -25,7 +25,7 @@
         <h2 class="gap orn">Общие</h2>
         {% for s in public %}
         <article class="case-card"><div><h3>{{ s.topic }}</h3><p class="dim">{{ s.text }}</p><p class="dim">Автор: {{ s.author }}</p></div>
-            <div class="row">{{ act(s, 'play', 'Судить', 'alt') }}<span class="votes">{{ votes(s) }}</span>{% if user_is_ceo and not s.mine %}{{ act(s, 'delete', 'Удалить') }}{% endif %}</div></article>
+            <div class="row">{{ act(s, 'play', 'Судить', 'alt') }}<span class="votes">{{ votes(s) }}</span>{% if user_is_admin and not s.mine %}{{ act(s, 'delete', 'Удалить') }}{% endif %}</div></article>
         {% else %}
         <p class="dim">Никто ещё ничего не опубликовал.</p>
         {% endfor %}

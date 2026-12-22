@@ -10,8 +10,8 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import check_password_hash
 
 import court_game
-from account import (CHOICES, DEFAULT_SETTINGS, PREMIUM_DAYS, PREMIUM_MAX, RESTORE_DAYS, award, ceo_required, complain, enter,
-                     is_blocked, is_ceo, is_premium, login_required, purge_deleted, rank_of, settings_of, stats_of)
+from account import (CHOICES, DEFAULT_SETTINGS, PREMIUM_DAYS, PREMIUM_MAX, RESTORE_DAYS, award, admin_required, complain, enter,
+                     is_admin, is_blocked, is_ceo, is_premium, login_required, purge_deleted, rank_of, settings_of, stats_of)
 from court_config import ALL_COURT_MODELS, COURT_MODELS
 from data import db_session
 from data.community import Appeal, Complaint, Sanction, Scenario, ScenarioVote
@@ -168,7 +168,7 @@ def save_scenario():
         items = raw.get(key) if isinstance(raw.get(key), list) else []
         data[key] = [str(item).strip()[:200] for item in items[:20] if str(item).strip()]
     ses = db_session.create_session()
-    if not is_ceo(g.user) and ses.query(Scenario).filter(Scenario.user_id == g.user.id).count() >= 100:
+    if not is_admin(g.user) and ses.query(Scenario).filter(Scenario.user_id == g.user.id).count() >= 100:
         ses.close()
         return {'error': 'У вас уже сто сценариев. Удалите лишние'}, 400
     ses.add(Scenario(user_id=g.user.id, topic=topic, data=json.dumps(data, ensure_ascii=False)))
@@ -202,7 +202,7 @@ def scenario_action(scenario_id, action):
                 row.votes.append(ScenarioVote(user_id=g.user.id, value=value))
             ses.flush()
             award(ses, row.user_id)
-        elif action == 'delete' and (mine or is_ceo(g.user)):
+        elif action == 'delete' and (mine or is_admin(g.user)):
             ses.delete(row)
         elif action == 'hide' and mine:
             row.public = False
@@ -272,7 +272,7 @@ def export(process_id):
     ses = db_session.create_session()
     try:
         p = ses.query(CourtProcess).filter(CourtProcess.id == process_id).first()
-        if not p or (p.user_id != g.user.id and not is_ceo(g.user)):
+        if not p or (p.user_id != g.user.id and not is_admin(g.user)):
             return redirect('/profile')
         models = {m['id']: f"{m['name']} ({m['service']})" for m in ALL_COURT_MODELS}
         names = {**court_game.names(p), 'player': 'Вмешательство игрока', 'chaos': 'Событие'}
@@ -356,7 +356,7 @@ def shared(key):
 # ---------- Админка ----------
 
 @pages.route('/admin')
-@ceo_required
+@admin_required
 def admin():
     purge_deleted()
     query = request.args.get('q', '').strip()
@@ -374,6 +374,7 @@ def admin():
     games = ses.query(CourtProcess, User.user_name).join(User, User.id == CourtProcess.user_id).order_by(
         CourtProcess.id.desc()).limit(20).all()
     blocked = ses.query(User).filter(User.blocked_until > datetime.utcnow()).order_by(User.blocked_until).all()
+    admins = [u for u in ses.query(User).order_by(User.id) if is_admin(u)]
     history = {}
     for row in ses.query(Sanction).filter(Sanction.user_id.in_([u.id for u in users])).order_by(Sanction.id.desc()):
         history.setdefault(row.user_id, []).append(row)
@@ -382,22 +383,25 @@ def admin():
                            premium_days=PREMIUM_DAYS, premium_max=PREMIUM_MAX, complaints=complaints, appeals=appeals,
                            games=games, modes=court_game.MODES, q=query,
                            counts=counts, history=history, is_blocked=is_blocked, is_premium=is_premium,
-                           is_ceo=is_ceo, forever=FOREVER)
+                           is_ceo=is_ceo, boss=is_ceo(g.user), admins=admins, forever=FOREVER)
 
 
 @pages.route('/admin/user/<int:user_id>', methods=['POST'])
-@ceo_required
+@admin_required
 def admin_user(user_id):
     action, reason = request.form.get('action'), request.form.get('reason', '').strip()[:300]
     ses = db_session.create_session()
     user = ses.query(User).filter(User.id == user_id).first()
-    if user and not is_ceo(user):
+    boss = is_ceo(g.user)
+    # Главного не трогает никто, а назначенных администраторов — только главный
+    if user and not is_ceo(user) and (boss or not user.admin):
         if action == 'warning':
             ses.add(Sanction(user_id=user.id, kind='warning', reason=reason or 'Нарушение правил'))
         elif action == 'block':
             days = request.form.get('days', '')
             until = datetime.utcnow() + timedelta(days=int(days)) if days in ('1', '7', '30') else FOREVER
             user.blocked_until, user.block_reason = until, reason or 'Нарушение правил'
+            user.admin = False   # иначе после разблокировки права вернулись бы сами
             ses.add(Sanction(user_id=user.id, kind='block', reason=user.block_reason, until=until))
         elif action == 'unblock':
             unblock(ses, user, reason)
@@ -410,7 +414,14 @@ def admin_user(user_id):
                 action = 'days'
         elif action == 'no_premium':
             user.premium_until = None
+        elif action in ('admin', 'no_admin') and boss and not is_blocked(user) and not user.deleted_at:
+            user.admin = action == 'admin'
+            ses.add(Sanction(user_id=user.id, kind=action, reason=''))
+        elif action in ('admin', 'no_admin'):
+            action = 'denied'
         ses.commit()
+    else:
+        action = 'denied'
     ses.close()
     place = f'user-{user_id}' if action != 'unblock' else 'users'
     return redirect(f"/admin?q={quote(request.form.get('q', ''))}&status={quote(action or '')}#{place}")
@@ -424,7 +435,7 @@ def unblock(ses, user, reason=''):
 
 
 @pages.route('/admin/appeal/<int:appeal_id>', methods=['POST'])
-@ceo_required
+@admin_required
 def admin_appeal(appeal_id):
     ses = db_session.create_session()
     row = ses.query(Appeal).filter(Appeal.id == appeal_id, Appeal.status == 'open').first()
@@ -438,7 +449,7 @@ def admin_appeal(appeal_id):
 
 
 @pages.route('/admin/complaint/<int:complaint_id>', methods=['POST'])
-@ceo_required
+@admin_required
 def admin_complaint(complaint_id):
     ses = db_session.create_session()
     row = ses.query(Complaint).filter(Complaint.id == complaint_id).first()
@@ -450,7 +461,7 @@ def admin_complaint(complaint_id):
 
 
 @pages.route('/admin/process/<int:process_id>')
-@ceo_required
+@admin_required
 def admin_process(process_id):
     """Чужая игра только для чтения."""
     ses = db_session.create_session()
