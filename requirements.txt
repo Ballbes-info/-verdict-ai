@@ -16,4 +16,4 @@ cryptography>=50.0.0
 idna>=3.15
 joserfc>=1.7.6
 pyasn1>=0.6.5
-urllib3>=2.8.0
+urllib3>=2.8.1
