@@ -2,6 +2,8 @@
 
 Для запуска у себя смотрите [README](../README.md).
 
+Бесплатно и без сервера: [пошаговая инструкция для PythonAnywhere](PYTHONANYWHERE.md).
+
 ## Что нужно от хостинга
 
 - Docker или Python 3.11+ на Linux.
