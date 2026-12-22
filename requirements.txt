@@ -10,7 +10,7 @@ google-genai~=2.14
 gunicorn>=23; sys_platform != "win32"
 
 # Их подтягивают библиотеки выше, сами мы их не вызываем
-anyio>=4.14.2
+anyio>=4.16.0
 certifi>=2026.10.18
 cryptography>=50.0.0
 idna>=3.15
