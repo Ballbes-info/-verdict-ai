@@ -1,108 +1,60 @@
 {% extends "base.html" %}
-{% import '_macros.html' as ui %}
-
-{% block title %}{{ process.topic }} — BinaryClash{% endblock %}
-
+{% import '_macros.html' as ui with context %}
+{% block title %}{{ process.topic }}: BinaryClash{% endblock %}
 {% block content %}
-<section class="wrap page">
-    <header class="page-head">
-        <span class="kicker" data-reveal>Классический суд <i>/</i> дело <b>№&nbsp;{{ '%04d'|format(process.id) }}</b> <i>/</i> {{ process.prompt_version }}</span>
-        <h1 class="page-title hearing__title" data-reveal style="--i:1">{{ process.topic }}</h1>
-    </header>
+<div class="split court">
+    <div class="view" id="stage" aria-hidden="true">
+        {% for v in ['hall', 'prosecutor', 'advocate', 'judge'] %}<img data-view="{{ v }}"{% if v == 'hall' %} class="on"{% endif %} src="{{ url_for('static', filename='img/' ~ v ~ '.webp') }}" alt="">{% endfor %}
+    </div>
+    <div class="col">
+        <details class="case">
+            <summary>{{ process.topic }}</summary>
+            <p>{{ process.case_text }}</p>
+            <dl><dt class="pro">Прокурор</dt><dd id="model_prosecutor"></dd><dt class="adv">Адвокат</dt><dd id="model_advocate"></dd><dt class="jud">Судья</dt><dd id="model_judge"></dd>
+                <dt>Прогноз</dt><dd id="prediction"></dd><dt>Токены</dt><dd id="tokenLabel"></dd></dl>
+        </details>
+        <div class="meter" title="Сколько токенов потрачено"><span id="tokenBar"></span></div>
 
-    <div class="hearing">
-        <div class="sheet transcript">
-            <div class="transcript__head">
-                <span class="kicker">Стенограмма</span>
-                <span class="kicker" id="status" aria-live="polite"></span>
+        <div class="log" id="log" tabindex="0" aria-label="Ход суда"></div>
+        <p class="status" id="status" aria-live="polite"></p>
+
+        <div id="panels">
+            <!-- До начала: прогноз -->
+            <form id="startPanel" hidden>
+                <p class="ask">Вы садитесь в первый ряд. Кто, по-вашему, выиграет? За верный прогноз дадут {{ points }} очков.</p>
+                <div class="acts"><button name="prediction" value="prosecutor">Прокурор</button><button name="prediction" value="advocate">Адвокат</button><button name="prediction" value="">Просто посмотрю</button></div>
+            </form>
+            <!-- Страницу обновили посреди суда -->
+            <div id="resumePanel" hidden>
+                <p class="ask">Суд прервался. Все ждут вас.</p>
+                <div class="acts"><button type="button" id="resumeBtn">Продолжить</button></div>
             </div>
-            <div class="hearing__log" id="log" tabindex="0" aria-label="Стенограмма заседания"></div>
-
-            <div class="hearing__panel">
-                <!-- До начала: прогноз -->
-                <form id="startPanel" hidden>
-                    <h2 class="hearing__ask">Кто выиграет дело?</h2>
-                    <p class="hint">За верный прогноз начисляются очки рейтинга. После открытия заседания изменить его нельзя.</p>
-                    <div class="bets">
-                        <label class="bet"><input type="radio" name="prediction" value="prosecutor"> <span>Прокурор</span></label>
-                        <label class="bet"><input type="radio" name="prediction" value="advocate"> <span>Адвокат</span></label>
-                        <label class="bet"><input type="radio" name="prediction" value="" checked> <span>Без прогноза</span></label>
-                    </div>
-                    <button type="submit" class="btn">Открыть заседание {{ ui.arrow() }}</button>
-                </form>
-
-                <!-- Страницу обновили посреди процесса -->
-                <div id="resumePanel" hidden>
-                    <p class="hearing__ask">Заседание прервано</p>
-                    <button type="button" class="btn" id="resumeBtn">Продолжить заседание {{ ui.arrow() }}</button>
-                </div>
-
-                <!-- Идёт спор -->
-                <div id="runPanel" hidden>
-                    <button type="button" class="btn btn--ghost" id="judgeBtn">Спросить судью</button>
-                    <span class="hint">Судья оценит спор и, если исход ясен, предложит его закончить.</span>
-                </div>
-
-                <!-- Судья предлагает закончить -->
-                <div id="decisionPanel" hidden>
-                    <p class="hearing__ask">Судья предлагает завершить процесс</p>
-                    <div class="hearing__row">
-                        <button type="button" class="btn" id="verdictBtn">Вынести вердикт</button>
-                        <button type="button" class="btn btn--ghost" id="continueBtn">Продолжить спор</button>
-                    </div>
-                </div>
-
-                <!-- Модель не ответила -->
-                <div id="errorPanel" role="alert" hidden>
-                    <p class="hearing__ask" id="errorText"></p>
-                    <div class="hearing__row">
-                        <button type="button" class="btn" id="retryBtn">Повторить</button>
-                        <div class="hearing__swap" id="swapBox">
-                            <label class="sr-only" for="swapModel">Заменить модель</label>
-                            <select class="select" id="swapModel">
-                                {% for m in models %}<option value="{{ m.id }}">{{ m.name }} ({{ m.service }})</option>{% endfor %}
-                            </select>
-                            <button type="button" class="btn btn--ghost" id="swapBtn">Заменить модель</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Итог -->
-                <div id="donePanel" hidden>
-                    <span class="stamp" id="doneStamp"></span>
-                    <p class="hearing__ask" id="doneText"></p>
-                    <div class="hearing__row">
-                        <a class="btn" href="/classic_court/select_model">Новое дело {{ ui.arrow() }}</a>
-                        <a class="btn btn--ghost" href="/profile">Мои процессы</a>
-                    </div>
-                </div>
+            <!-- Идёт спор -->
+            <div id="runPanel" hidden><div class="acts"><button type="button" id="judgeBtn">Спросить судью</button></div></div>
+            <!-- Судья предлагает закончить -->
+            <div id="decisionPanel" hidden>
+                <p class="ask">Судья предлагает закончить.</p>
+                <div class="acts"><button type="button" id="verdictBtn">Пусть вынесет вердикт</button><button type="button" id="continueBtn">Слушать дальше</button></div>
+            </div>
+            <!-- Модель не ответила -->
+            <div id="errorPanel" role="alert" hidden>
+                <p class="ask form-error" id="errorText"></p>
+                <div id="swapBox" style="margin-bottom:12px"><label>Кем заменить<select id="swapModel">{% for m in models %}<option value="{{ m.id }}">{{ m.name }} ({{ m.service }})</option>{% endfor %}</select></label></div>
+                <div class="acts"><button type="button" id="retryBtn">Спросить ещё раз</button><button type="button" id="swapBtn">Посадить другую модель</button></div>
+            </div>
+            <!-- Итог -->
+            <div id="donePanel" hidden>
+                <p class="ask" id="doneText"></p>
+                <div class="acts"><a class="go" href="/classic_court/select_model">Новое дело</a><a class="alt" href="/profile">Мои дела</a></div>
             </div>
         </div>
-
-        <aside class="sheet hearing__side">
-            <dl class="hearing__cast">
-                <div class="tline--pro"><dt class="tline__who">Прокурор</dt><dd id="model_prosecutor"></dd></div>
-                <div class="tline--adv"><dt class="tline__who">Адвокат</dt><dd id="model_advocate"></dd></div>
-                <div class="tline--judge"><dt class="tline__who">Судья</dt><dd id="model_judge"></dd></div>
-                <div><dt class="tline__who">Ваш прогноз</dt><dd id="prediction"></dd></div>
-            </dl>
-            <div class="gauge">
-                <span class="gauge__label" id="tokenLabel"></span>
-                <span class="gauge__bar" aria-hidden="true"><span id="tokenBar"></span></span>
-            </div>
-            <details class="hearing__case">
-                <summary>Материалы дела</summary>
-                <p>{{ process.case_text }}</p>
-            </details>
-        </aside>
     </div>
-</section>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var BASE = '/classic_court/process/{{ process.id }}';
     var NAMES = { prosecutor: 'Прокурор', advocate: 'Адвокат', judge: 'Судья' };
-    var CLS = { prosecutor: 'pro', advocate: 'adv', judge: 'judge' };
     var state = {{ state|tojson }};
     var wantJudge = false;     // кнопку нажали, пока шла чужая реплика
     var retryAction = 'next';
@@ -115,40 +67,46 @@ document.addEventListener('DOMContentLoaded', function () {
         ['start', 'resume', 'run', 'decision', 'error', 'done'].forEach(function (p) {
             $(p + 'Panel').hidden = p !== panel;
         });
+        // Ход за игроком: последняя реплика должна быть на виду
+        if (panel !== 'run') { stick = true; follow(); }
     }
     function status(text) { $('status').textContent = text; }
 
-    function addLine(m) {
-        var row = document.createElement('div');
-        row.className = 'tline tline--' + CLS[m.role] + (m.kind === 'verdict' ? ' tline--verdict' : '');
-        var parts = [String(log.children.length + 1), m.kind === 'verdict' ? 'Вердикт' : NAMES[m.role], ''];
-        ['no', 'who', 'text'].forEach(function (c, i) {
-            var el = document.createElement('div');
-            el.className = 'tline__' + c;
-            el.textContent = parts[i];
-            row.appendChild(el);
-        });
-        log.appendChild(row);
-        return row.lastChild;
+    // Камера смотрит на того, кто говорит
+    function look(view) {
+        document.querySelectorAll('#stage img').forEach(function (i) { i.classList.toggle('on', i.dataset.view === view); });
     }
 
-    // Не дёргаем прокрутку, если игрок отлистал вверх
-    function followLog() {
-        var stick = true;
-        function onScroll() { stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60; }
-        log.addEventListener('scroll', onScroll);
-        var timer = setInterval(function () { if (stick) log.scrollTop = log.scrollHeight; }, 100);
-        return function () {
-            clearInterval(timer);
-            log.removeEventListener('scroll', onScroll);
-            if (stick) log.scrollTop = log.scrollHeight;
-        };
+    function addLine(m) {
+        var row = document.createElement('p');
+        row.className = m.role + (m.kind === 'verdict' ? ' verdict' : '');
+        var who = document.createElement('b');
+        who.textContent = (m.kind === 'verdict' ? 'Вердикт' : NAMES[m.role]) + '. ';
+        var text = document.createElement('span');
+        row.appendChild(who);
+        row.appendChild(text);
+        log.appendChild(row);
+        sizes.observe(row);
+        return text;
     }
+
+    // Держим последнюю реплику на виду, но не дёргаем прокрутку, если игрок отлистал вверх.
+    // Размер меняется и у текста, пока он печатается, и у самой ленты, когда внизу сменились кнопки
+    var stick = true;
+    function follow() { if (stick) log.scrollTop = log.scrollHeight; }
+    var lastTop = 0;
+    log.addEventListener('scroll', function () {
+        var atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+        stick = atEnd || (stick && log.scrollTop >= lastTop);
+        lastTop = log.scrollTop;
+    });
+    var sizes = new ResizeObserver(follow);
+    sizes.observe(log);
 
     function paintSide() {
         Object.keys(NAMES).forEach(function (r) { $('model_' + r).textContent = state.models[r]; });
-        $('prediction').textContent = NAMES[state.prediction] || 'Без прогноза';
-        $('tokenLabel').textContent = 'Токены: ' + state.tokens + ' из ' + state.limit;
+        $('prediction').textContent = NAMES[state.prediction] || 'нет';
+        $('tokenLabel').textContent = state.tokens + ' из ' + state.limit;
         $('tokenBar').style.setProperty('--w', Math.min(100, 100 * state.tokens / state.limit) + '%');
         $('judgeBtn').disabled = wantJudge;
     }
@@ -158,22 +116,21 @@ document.addEventListener('DOMContentLoaded', function () {
         var fresh = state.messages.slice(log.children.length);
         return fresh.reduce(function (chain, m) {
             return chain.then(function () {
-                status('Говорит ' + NAMES[m.role].toLowerCase());
+                status('');
+                look(m.role);
                 if (m.kind === 'verdict') BC.play('gavelClick', 0.4);
-                var stop = followLog();
-                return BC.type(addLine(m), m.text, 8).then(stop);
+                return BC.type(addLine(m), m.text, 14);
             });
         }, Promise.resolve());
     }
 
     function finish() {
         show('done');
-        status('Заседание закрыто');
-        $('doneStamp').textContent = state.winner === 'prosecutor' ? 'Виновен' : 'Невиновен';
-        $('doneStamp').classList.toggle('stamp--green', state.winner === 'advocate');
-        var text = 'Победил ' + NAMES[state.winner].toLowerCase() + '. ';
-        if (!state.prediction) text += 'Вы не делали прогноз.';
-        else text += state.prediction === state.winner ? 'Ваш прогноз верен: +{{ points }} очков.' : 'Ваш прогноз не сбылся.';
+        status('');
+        look(state.winner);
+        var text = (state.winner === 'prosecutor' ? 'Виновен. Выиграл прокурор. ' : 'Невиновен. Выиграл адвокат. ');
+        if (!state.prediction) text += 'Вы просто смотрели.';
+        else text += state.prediction === state.winner ? 'Вы угадали: +{{ points }} очков.' : 'Вы ставили на другого.';
         $('doneText').textContent = text;
     }
 
@@ -192,9 +149,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function fail(err, action) {
         retryAction = action;
         failedRole = err.role || null;
-        status('Перерыв');
-        $('errorText').textContent = (failedRole ? NAMES[failedRole] + ' не выступил: ' : '') + (err.message || 'нет связи с сервером') + '.';
-        $('swapBox').hidden = !failedRole;
+        status('');
+        if (failedRole) look(failedRole);
+        $('errorText').textContent = (failedRole ? NAMES[failedRole] + ' молчит: ' : '') + (err.message || 'нет связи с сервером') + '.';
+        $('swapBox').hidden = $('swapBtn').hidden = !failedRole;
         show('error');
     }
 
@@ -203,7 +161,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var who = action === 'judge' ? 'judge' : action === 'verdict' ? 'verdict' : state.next;
         show('run');
         paintSide();
-        status(who === 'verdict' ? 'Судья выносит вердикт…' : NAMES[who] ? NAMES[who] + ' готовится…' : '');
+        if (NAMES[who] && action !== 'verdict') look(who);
+        status(who === 'verdict' ? 'Судья выносит вердикт…' : NAMES[who] ? NAMES[who] + ' собирается с мыслями…' : '');
         post('/step', { action: action }).then(function (s) {
             state = s;
             paintSide();
@@ -216,7 +175,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (state.next === 'done') { finish(); return; }
         if (state.next === 'decision') {
             wantJudge = false;
-            status('Слово за вами');
+            status('');
             show('decision');
             return;
         }
@@ -229,7 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     $('startPanel').addEventListener('submit', function (e) {
         e.preventDefault();
-        var bet = new FormData(this).get('prediction');
+        var bet = e.submitter ? e.submitter.value : '';
         show('run');
         post('/start', { prediction: bet }).then(function (s) {
             state = s;
@@ -244,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $('judgeBtn').addEventListener('click', function () {
         wantJudge = true;
         paintSide();
-        BC.toast('Судья выскажется после текущей реплики', 'success');
+        BC.toast('Он выскажется после текущей реплики.', 'success', 'Судья вас услышал');
     });
     $('verdictBtn').addEventListener('click', function () { send('verdict'); });
     $('continueBtn').addEventListener('click', function () {
@@ -259,14 +218,23 @@ document.addEventListener('DOMContentLoaded', function () {
         }).catch(function (e) { BC.toast(e.message || 'Нет связи с сервером'); });
     });
 
+    // Клик по залу или тексту показывает реплику сразу, цифры нажимают кнопки
+    $('stage').addEventListener('click', BC.skip);
+    log.addEventListener('click', BC.skip);
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest('select, input, textarea')) return;
+        var btn = Array.from(document.querySelectorAll('#panels .acts button, #panels .acts a')).filter(function (b) { return b.offsetParent; })[e.key - 1];
+        if (btn) btn.click();
+    });
+
     // Уже сказанное показываем сразу, без печатной машинки
     state.messages.forEach(function (m) { addLine(m).textContent = m.text; });
     log.scrollTop = log.scrollHeight;
     paintSide();
-    if (state.next === 'start') { status('Ожидает открытия'); show('start'); }
+    if (state.next === 'start') show('start');
     else if (state.next === 'done') finish();
-    else if (state.next === 'decision') { status('Слово за вами'); show('decision'); }
-    else { status('Перерыв'); show('resume'); }
+    else if (state.next === 'decision') { look('judge'); show('decision'); }
+    else show('resume');
 });
 </script>
 {% endblock %}

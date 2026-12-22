@@ -1,208 +1,66 @@
 {% extends "base.html" %}
-{% import '_macros.html' as ui %}
-
-{% block title %}Тема суда — BinaryClash{% endblock %}
-
+{% import '_macros.html' as ui with context %}
+{% block title %}Описание дела: BinaryClash{% endblock %}
 {% block content %}
 {# При отклонённой теме форма возвращается заполненной, чтобы не терять текст #}
 {% set f = form if form else {} %}
 {% set evidence_list = form.getlist('evidence[]') if form else [] %}
 {% set witness_list = form.getlist('witnesses[]') if form else [] %}
-
-<section class="wrap page">
-    <form method="post" class="sheet sheet--stack claim" id="topicForm" data-reveal="paper">
+<div class="split">{{ ui.view('judge') }}<div class="col">
+    <h1>Что случилось?</h1>
+    {% if topic_error %}
+    <div class="rejected" role="alert"><b>Судья не принял дело.</b> {{ topic_error }} Измените описание и попробуйте ещё раз.</div>
+    {% endif %}
+    <form method="post" id="topicForm">
         <input type="hidden" name="prompt_version" id="promptVersionHidden" value="{{ prompt_version or 'MEDIUM' }}">
+        <label style="margin-top:4px">Название<input type="text" name="topic" id="topic" value="{{ f.get('topic', '') }}" placeholder="Кража сосиски" required></label>
 
-        <div class="claim__to">
-            В суд нейросетей <b>BinaryClash</b><br>
-            от истца: <b>{{ current_user.user_name if current_user else '—' }}</b>
-        </div>
-
-        <h1 class="claim__title">Исковое заявление</h1>
-        <p class="claim__sub" id="stSubtitle">Опишите ситуацию, которую будут разбирать ИИ-агенты</p>
-        <p class="claim__form">Форма <b>{{ prompt_version or 'MEDIUM' }}</b> · <span id="formDesc">заполните поля по выбранной версии протокола</span></p>
-
-        {% if topic_error %}
-        <div class="rejected" role="alert">
-            <span class="stamp" data-stamp="loud" style="--rot:6deg">Отклонено</span>
-            <div class="rejected__head">Тема не принята — суд не начат</div>
-            <div class="rejected__body">{{ topic_error }}</div>
-            <div class="rejected__hint">Измените формулировку и подайте иск снова.</div>
-        </div>
-        {% endif %}
-
-        <!-- Тема (обязательно для всех версий) -->
-        <div class="field">
-            <label class="field__label" for="topic">Предмет иска <span class="req">*</span></label>
-            <div class="topic-row">
-                <div class="field__control">
-                    <input type="text" name="topic" id="topic" class="input"
-                           value="{{ f.get('topic', '') }}"
-                           placeholder="Например: Кража сосиски" required>
-                </div>
-                <button type="button" class="dice-btn" id="diceBtn" onclick="generateTopic()">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect class="die-face" x="3" y="3" width="18" height="18" rx="4"/>
-                        <circle class="die-dot" cx="8" cy="8" r="1.6"/>
-                        <circle class="die-dot" cx="16" cy="8" r="1.6"/>
-                        <circle class="die-dot" cx="12" cy="12" r="1.6"/>
-                        <circle class="die-dot" cx="8" cy="16" r="1.6"/>
-                        <circle class="die-dot" cx="16" cy="16" r="1.6"/>
-                    </svg>
-                    <span id="diceLabel">Случайное дело</span>
-                </button>
+        <fieldset id="fullFields" hidden disabled>
+            <label>Обстоятельства<textarea name="full_description" id="fullDescription" rows="5" maxlength="1000" placeholder="Всё, что может повлиять на исход">{{ f.get('full_description', '') }}</textarea></label>
+            <span class="hint" id="fullCharCount"></span>
+            <label>Обвиняемый<input type="text" name="defendant" id="defendant" value="{{ f.get('defendant', '') }}" placeholder="Кот Васька" required></label>
+            <label>В чём обвиняется<input type="text" name="crime" id="crime" value="{{ f.get('crime', '') }}" placeholder="Украл сосиску со стола" required></label>
+            <label>Улики</label>
+            <div id="evidenceList">
+                {% for item in evidence_list or [''] %}
+                <div class="exhibit"><input type="text" name="evidence[]" class="ev-input" value="{{ item }}" placeholder="Например: Видео с камеры наблюдения" required aria-label="Улика"><button type="button" class="remove-btn" onclick="removeEvidence(this)" aria-label="Убрать">&times;</button></div>
+                {% endfor %}
             </div>
-            <span class="hint">Краткое название дела</span>
-        </div>
-
-        <!-- ====== FULL ====== -->
-        <fieldset class="claim__group" id="fullFields" hidden disabled>
-            <hr class="claim__divider">
-
-            <div class="field">
-                <label class="field__label" for="fullDescription">Обстоятельства дела <span class="req">*</span></label>
-                <div class="field__control">
-                    <textarea name="full_description" id="fullDescription" class="textarea"
-                              placeholder="Подробно опишите ситуацию. Укажите все обстоятельства, которые могут иметь значение."
-                              maxlength="1000">{{ f.get('full_description', '') }}</textarea>
-                </div>
-                <span class="hint" id="fullCharCount">0 / 1000 символов</span>
+            <button type="button" class="quiet" onclick="addEvidence()">Ещё улика</button>
+            <label>Свидетели</label>
+            <div id="witnessList">
+                {% for item in witness_list or [''] %}
+                <div class="exhibit"><input type="text" name="witnesses[]" class="wt-input" value="{{ item }}" placeholder="Например: Соседка" required aria-label="Свидетель"><button type="button" class="remove-btn" onclick="removeWitness(this)" aria-label="Убрать">&times;</button></div>
+                {% endfor %}
             </div>
-
-            <div class="field">
-                <label class="field__label" for="defendant">Обвиняемый <span class="req">*</span></label>
-                <div class="field__control">
-                    <input type="text" name="defendant" id="defendant" class="input"
-                           value="{{ f.get('defendant', '') }}"
-                           placeholder="Кто совершил преступление?" required>
-                </div>
-                <span class="hint">Имя или описание подсудимого</span>
-            </div>
-
-            <div class="field">
-                <label class="field__label" for="crime">Преступление <span class="req">*</span></label>
-                <div class="field__control">
-                    <input type="text" name="crime" id="crime" class="input"
-                           value="{{ f.get('crime', '') }}"
-                           placeholder="В чём обвиняется подсудимый?" required>
-                </div>
-                <span class="hint">Краткое описание преступления</span>
-            </div>
-
-            <div class="field">
-                <span class="field__label">Улики <span class="req">*</span></span>
-                <div class="exhibits" id="evidenceList">
-                    {% for item in evidence_list or [''] %}
-                    <div class="exhibit">
-                        <div class="field__control">
-                            <input type="text" name="evidence[]" class="input ev-input" value="{{ item }}"
-                                   placeholder="Например: Видео с камеры наблюдения" required aria-label="Улика">
-                        </div>
-                        <button type="button" class="remove-btn" onclick="removeEvidence(this)" aria-label="Убрать улику">&times;</button>
-                    </div>
-                    {% endfor %}
-                </div>
-                <button type="button" class="btn-text add-btn" onclick="addEvidence()">+ Приложить улику</button>
-                <span class="hint">Добавьте все улики по делу (минимум 1)</span>
-            </div>
-
-            <div class="field">
-                <span class="field__label">Свидетели <span class="req">*</span></span>
-                <div class="exhibits exhibits--witness" id="witnessList">
-                    {% for item in witness_list or [''] %}
-                    <div class="exhibit">
-                        <div class="field__control">
-                            <input type="text" name="witnesses[]" class="input wt-input" value="{{ item }}"
-                                   placeholder="Например: Соседка" required aria-label="Свидетель">
-                        </div>
-                        <button type="button" class="remove-btn" onclick="removeWitness(this)" aria-label="Убрать свидетеля">&times;</button>
-                    </div>
-                    {% endfor %}
-                </div>
-                <button type="button" class="btn-text add-btn" onclick="addWitness()">+ Вызвать свидетеля</button>
-                <span class="hint">Добавьте всех свидетелей по делу (минимум 1)</span>
-            </div>
-
-            <div class="field">
-                <label class="field__label" for="circumstances">Дополнительные обстоятельства</label>
-                <div class="field__control">
-                    <textarea name="circumstances" id="circumstances" class="textarea textarea--short"
-                              placeholder="Отношения между участниками, предыстория, мотивы…"
-                              maxlength="300">{{ f.get('circumstances', '') }}</textarea>
-                </div>
-                <span class="hint" id="circumstancesCharCount">0 / 300 символов</span>
-            </div>
+            <button type="button" class="quiet" onclick="addWitness()">Ещё свидетель</button>
+            <label>Что ещё важно знать<textarea name="circumstances" id="circumstances" rows="3" maxlength="300" placeholder="Необязательно">{{ f.get('circumstances', '') }}</textarea></label>
+            <span class="hint" id="circumstancesCharCount"></span>
         </fieldset>
 
-        <!-- ====== MEDIUM ====== -->
-        <fieldset class="claim__group" id="mediumFields" hidden disabled>
-            <hr class="claim__divider">
-
-            <div class="field">
-                <label class="field__label" for="mediumDescription">Описание ситуации <span class="req">*</span></label>
-                <div class="field__control">
-                    <textarea name="medium_description" id="mediumDescription" class="textarea"
-                              placeholder="Опишите ситуацию подробно. Укажите обстоятельства, участников и суть спора."
-                              maxlength="500">{{ f.get('medium_description', '') }}</textarea>
-                </div>
-                <span class="hint" id="mediumCharCount">0 / 500 символов</span>
-            </div>
-
-            <div class="field">
-                <label class="field__label" for="mediumContext">Дополнительный контекст</label>
-                <div class="field__control">
-                    <input type="text" name="medium_context" id="mediumContext" class="input"
-                           value="{{ f.get('medium_context', '') }}"
-                           placeholder="Любые уточняющие детали (необязательно)">
-                </div>
-                <span class="hint">Краткие дополнения к описанию</span>
-            </div>
+        <fieldset id="mediumFields" hidden disabled>
+            <label>Обстоятельства<textarea name="medium_description" id="mediumDescription" rows="5" maxlength="500" placeholder="Кто, что сделал и в чём спор">{{ f.get('medium_description', '') }}</textarea></label>
+            <span class="hint" id="mediumCharCount"></span>
+            <label>Что ещё важно знать<input type="text" name="medium_context" id="mediumContext" value="{{ f.get('medium_context', '') }}" placeholder="Необязательно"></label>
         </fieldset>
 
-        <!-- ====== COMPACT ====== -->
-        <fieldset class="claim__group" id="compactFields" hidden disabled>
-            <hr class="claim__divider">
-
-            <div class="field">
-                <label class="field__label" for="compactDescription">Суть дела <span class="req">*</span></label>
-                <div class="field__control">
-                    <textarea name="compact_description" id="compactDescription" class="textarea textarea--short"
-                              placeholder="Кратко опишите суть дела. Максимум 100 символов."
-                              maxlength="100">{{ f.get('compact_description', '') }}</textarea>
-                </div>
-                <span class="hint" id="compactCharCount">0 / 100 символов</span>
-            </div>
-
-            <div class="field">
-                <label class="field__label" for="compactTags">Теги (необязательно)</label>
-                <div class="field__control">
-                    <input type="text" name="compact_tags" id="compactTags" class="input"
-                           value="{{ f.get('compact_tags', '') }}"
-                           placeholder="Кража, сосиска, кот">
-                </div>
-                <span class="hint">Ключевые слова через запятую</span>
-            </div>
+        <fieldset id="compactFields" hidden disabled>
+            <label>Суть дела<textarea name="compact_description" id="compactDescription" rows="3" maxlength="100" placeholder="Одно-два предложения">{{ f.get('compact_description', '') }}</textarea></label>
+            <span class="hint" id="compactCharCount"></span>
+            <label>Теги<input type="text" name="compact_tags" id="compactTags" value="{{ f.get('compact_tags', '') }}" placeholder="Кража, сосиска, кот"></label>
         </fieldset>
 
-        <div class="claim__sign">
-            <span>Подпись истца: <b>{{ current_user.user_name if current_user else '—' }}</b></span>
-            <span>Дата: <b id="claimDate"></b></span>
+        <div class="acts" style="margin-top:22px">
+            <button class="go" type="submit" id="submitBtn">Передать дело в суд</button>
+            <button type="button" id="diceBtn" onclick="generateTopic()">Взять случайное дело</button>
+            <a class="alt" href="/classic_court/select_prompt_version">Назад</a>
         </div>
-
-        <div class="form-actions">
-            <a href="/classic_court/select_prompt_version" class="btn-text">{{ ui.arrow_back() }} Назад</a>
-            <button type="submit" class="btn" id="submitBtn"><span id="submitLabel">Подать иск</span> {{ ui.arrow() }}</button>
-        </div>
-
-        <span class="stamp claim__pending" aria-hidden="true">На рассмотрении</span>
     </form>
-</section>
+</div></div>
 
 <script>
     // ====== ВЕРСИЯ ПРОМПТА И НУЖНЫЕ ПОЛЯ ======
     const promptVersion = document.getElementById('promptVersionHidden').value || 'MEDIUM';
-    const subtitle = document.getElementById('stSubtitle');
-    const formDesc = document.getElementById('formDesc');
     const groups = {
         FULL: document.getElementById('fullFields'),
         MEDIUM: document.getElementById('mediumFields'),
@@ -217,22 +75,7 @@
         groups[key].disabled = !on;
     });
 
-    if (activeVersion === 'FULL') {
-        subtitle.textContent = 'Заполните все детали дела для полноценного судебного разбирательства';
-        formDesc.textContent = 'максимальная детализация: обвиняемый, преступление, улики и свидетели';
-        document.getElementById('fullDescription').required = true;
-        document.getElementById('topic').placeholder = 'Например: Дело о краже сосиски';
-    } else if (activeVersion === 'MEDIUM') {
-        subtitle.textContent = 'Опишите ситуацию подробно — чем больше деталей, тем интереснее будет суд';
-        formDesc.textContent = 'оптимальный баланс: подробное описание ситуации до 500 символов';
-        document.getElementById('mediumDescription').required = true;
-    } else {
-        subtitle.textContent = 'Кратко опишите суть дела для быстрого суда';
-        formDesc.textContent = 'быстро и дёшево: краткое описание до 100 символов';
-        document.getElementById('compactDescription').required = true;
-    }
-
-    document.getElementById('claimDate').textContent = new Date().toLocaleDateString('ru-RU');
+    document.getElementById({ FULL: 'fullDescription', MEDIUM: 'mediumDescription', COMPACT: 'compactDescription' }[activeVersion]).required = true;
 
     // ====== СЧЁТЧИКИ СИМВОЛОВ ======
     function setupCharCounter(textareaId, counterId, max) {
@@ -257,24 +100,21 @@
     function makeExhibit(name, inputCls, label, placeholder, onRemove, value) {
         const item = document.createElement('div');
         item.className = 'exhibit';
-        const control = document.createElement('div');
-        control.className = 'field__control';
         const input = document.createElement('input');
         input.type = 'text';
         input.name = name;
-        input.className = 'input ' + inputCls;
+        input.className = inputCls;
         input.placeholder = placeholder;
         input.required = true;
         input.value = value || '';
         input.setAttribute('aria-label', label);
-        control.appendChild(input);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'remove-btn';
         btn.innerHTML = '&times;';
         btn.setAttribute('aria-label', 'Убрать');
         btn.addEventListener('click', function () { onRemove(btn); });
-        item.appendChild(control);
+        item.appendChild(input);
         item.appendChild(btn);
         return item;
     }
@@ -333,7 +173,7 @@
     }
 
     function updateCounters() {
-        document.querySelectorAll('.claim .textarea').forEach(textarea => {
+        document.querySelectorAll('#topicForm textarea').forEach(textarea => {
             textarea.dispatchEvent(new Event('input'));
         });
     }
@@ -346,14 +186,13 @@
     // ====== СЛУЧАЙНОЕ ДЕЛО ======
     function generateTopic() {
         const btn = document.getElementById('diceBtn');
-        const label = document.getElementById('diceLabel');
-        label.textContent = 'Бросаем…';
-        btn.classList.add('is-rolling');
+        btn.textContent = 'Листаем архив…';
+        btn.classList.add('is-loading');
         btn.disabled = true;
 
         function done() {
-            label.textContent = 'Случайное дело';
-            btn.classList.remove('is-rolling');
+            btn.textContent = 'Взять случайное дело';
+            btn.classList.remove('is-loading');
             btn.disabled = false;
         }
 
@@ -433,16 +272,15 @@
 
         if (errors.length > 0) {
             e.preventDefault();
-            errors.forEach(msg => BC.toast(msg, 'error', 'Иск не принят'));
+            errors.forEach(msg => BC.toast(msg, 'error', 'Дело не принято'));
             return;
         }
 
-        // Проверка темы занимает несколько секунд — показываем, что иск ушёл
+        // Проверка темы занимает несколько секунд — показываем, что дело ушло
         const btn = document.getElementById('submitBtn');
         btn.disabled = true;
         btn.classList.add('is-loading');
-        document.getElementById('submitLabel').textContent = 'Проверяем тему…';
-        this.classList.add('is-submitting');
+        btn.textContent = 'Судья читает дело…';
     });
 </script>
 {% endblock %}

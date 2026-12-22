@@ -84,34 +84,30 @@ def inject_current_user():
     return {'current_user': user}
 
 
-@app.route("/", methods=["POST", "GET"])
+@app.route("/")
 def welcome():
     if 'user_id' in session:
         return redirect('/select_mode')
-
-    if request.method == "POST":
-        ses = db_session.create_session()
-        email = request.form.get('email', '').strip()
-        user = ses.query(User).filter(User.email == email).first()
-        ses.close()
-
-        if user:
-            passw = user.password
-            if passw and check_password_hash(passw, request.form.get('password')):
-                set_user_session(user)
-                return redirect('/select_mode')
-
-        return render_template("welcome.html", login_error=True)
-
-    reset_success = request.args.get('reset_success', False)
-    return render_template("welcome.html", reset_success=reset_success)
+    if request.args.get('reset_success'):
+        return redirect('/login?reset_success=true')
+    return render_template("welcome.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    email = request.args.get("email", "")
-    password = request.args.get("password", "")
-    return render_template("login.html", email=email, password=password)
+    if 'user_id' in session:
+        return redirect('/select_mode')
+    if request.method == "GET":
+        return render_template("login.html", reset_success=request.args.get('reset_success'))
+
+    email = request.form.get('email', '').strip()
+    ses = db_session.create_session()
+    user = ses.query(User).filter(User.email == email).first()
+    ses.close()
+    if user and user.password and check_password_hash(user.password, request.form.get('password', '')):
+        set_user_session(user)
+        return redirect('/select_mode')
+    return render_template("login.html", login_error=True, email=email)
 
 
 @app.route("/logout")

@@ -1,44 +1,15 @@
 {% extends "base.html" %}
-
-{% block title %}Контакты — BinaryClash{% endblock %}
-
+{% import '_macros.html' as ui with context %}
+{% block title %}Контакты: BinaryClash{% endblock %}
 {% block content %}
-<section class="wrap page office">
-    <header class="page-head">
-        <span class="kicker" data-reveal>Приёмная <i>/</i> входящая корреспонденция</span>
-        <h1 class="page-title" data-reveal style="--i:1">Канцелярия <em>суда</em></h1>
-        <p class="page-lede" data-reveal style="--i:2">Есть вопросы по работе платформы, нашли техническую ошибку в&nbsp;зале заседаний или хотите предложить новый режим игры? Свяжитесь с&nbsp;нами напрямую.</p>
-    </header>
-
-    <div class="vcards">
-        <div data-reveal="paper" style="--i:0"><div class="vcard">
-            <span class="kicker">Электронная почта</span>
-            <a href="mailto:support@binaryclash.com" class="vcard__mail">support@binaryclash.com</a>
-            <span class="kicker">Вопросы и ошибки</span>
-            <span class="stamp stamp--round stamp--blue" style="--rot:-14deg">Вход.<small>№ 1</small></span>
-        </div></div>
-
-        <div data-reveal="paper" style="--i:1"><div class="vcard">
-            <span class="kicker">Идеи и предложения</span>
-            <a href="mailto:idea@binaryclash.com" class="vcard__mail">idea@binaryclash.com</a>
-            <span class="kicker">Новые режимы и роли</span>
-            <span class="stamp stamp--round" style="--rot:10deg">Вход.<small>№ 2</small></span>
-        </div></div>
-
-        <div data-reveal="paper" style="--i:2"><div class="vcard">
-            <span class="kicker">Разработчики проекта</span>
-            <div class="vcard__people">
-                <div class="vcard__person">
-                    <b>Полянский Александр</b>
-                    <span>89104569461</span>
-                </div>
-                <div class="vcard__person">
-                    <b>Хитриков Алексей</b>
-                    <span>89014245502</span>
-                </div>
-            </div>
-            <span class="stamp stamp--round stamp--ink" style="--rot:-6deg">Вход.<small>№ 3</small></span>
-        </div></div>
-    </div>
-</section>
+<div class="split">{{ ui.view('bench') }}<div class="col mid"><div>
+    <h1>Контакты</h1>
+    <p>Что-то сломалось, есть вопрос или придумали новый режим? Напишите нам.</p>
+    <ul class="list" style="margin-top:22px">
+        <li><a href="mailto:support@binaryclash.com"><span>Вопросы и ошибки</span><span>support@binaryclash.com</span></a></li>
+        <li><a href="mailto:idea@binaryclash.com"><span>Идеи</span><span>idea@binaryclash.com</span></a></li>
+        <li><a href="tel:89104569461"><span>Александр Полянский</span><span>89104569461</span></a></li>
+        <li><a href="tel:89014245502"><span>Алексей Хитриков</span><span>89014245502</span></a></li>
+    </ul>
+</div></div></div>
 {% endblock %}

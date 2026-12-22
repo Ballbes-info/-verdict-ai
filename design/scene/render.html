@@ -1,0 +1,178 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Зал суда — рендер</title>
+<style>body{margin:0;background:#111;color:#ccc;font:14px sans-serif}canvas{width:100%;display:block}</style>
+<div id="st">загрузка</div>
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+"three/examples/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/",
+"_":"data:text/javascript,"}}</script>
+<script type="module">
+import * as T from 'three';
+const V=(x,y,z)=>new T.Vector3(x,y,z), st=document.getElementById('st');
+let seed=7; const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// ---------- материалы: текстуры рисуются кодом ----------
+function tex(draw,rx=1,ry=1){const c=document.createElement('canvas');c.width=c.height=512;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=T.SRGBColorSpace;return t;}
+const wood=(a,b,rx,ry)=>tex(g=>{g.fillStyle=a;g.fillRect(0,0,512,512);for(let i=0;i<420;i++){g.strokeStyle=b;g.globalAlpha=.05+R()*.22;g.lineWidth=.5+R()*3;const x=R()*512,w=R()*14;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+w,170,x-w,340,x,512);g.stroke();}},rx,ry);
+const plaster=a=>tex(g=>{g.fillStyle=a;g.fillRect(0,0,512,512);for(let i=0;i<900;i++){g.globalAlpha=.05;g.fillStyle=R()>.5?'#000':'#9fc0b4';g.beginPath();g.ellipse(R()*512,R()*512,R()*60,R()*24,R()*3,0,7);g.fill();}},2,1);
+const M=(o)=>new T.MeshPhysicalMaterial({roughness:.7,...o});
+const mWood=M({map:wood('#5b2f1a','#1b0b05',1,1),roughness:.38}), mWoodD=M({map:wood('#38190f','#0d0403',1,1),roughness:.45}),
+ mFloor=M({map:tex(g=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){g.fillStyle=(i+j)%2?'#26180f':'#6b5640';g.fillRect(i*64,j*64,64,64);}for(let i=0;i<1500;i++){g.globalAlpha=.06;g.fillStyle=R()>.5?'#000':'#caa';g.fillRect(R()*512,R()*512,R()*40,2);}},3,4),roughness:.22}),
+ mWall=M({map:plaster('#24443f'),roughness:.9}), mBrass=M({color:'#c98f3a',metalness:1,roughness:.27}), mBlack=M({color:'#121015',roughness:.85}), rRed=M({color:'#2c070a',roughness:.62}), rBlue=M({color:'#06212b',roughness:.62}), rJ=M({color:'#0d0a10',roughness:.62}),
+ mRed=M({color:'#6d1512',roughness:.75}), mBlue=M({color:'#173a4a',roughness:.75}), mWhite=M({color:'#e6dcc6',roughness:.9}), mPaper=M({color:'#d8c9a5',roughness:1}),
+ mRedEn=M({color:'#8d1c14',roughness:.2,clearcoat:1,side:T.DoubleSide}), mHorn=M({color:'#d6a04a',metalness:1,roughness:.3,side:T.DoubleSide});
+const emis=(c,i)=>new T.MeshStandardMaterial({color:'#000',emissive:c,emissiveIntensity:i});
+
+const scene=new T.Scene(); scene.background=new T.Color('#05080c');
+const add=(p,geo,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o;};
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d), cyl=(a,b,h,s=40)=>new T.CylinderGeometry(a,b,h,s);
+const lathe=(p,s=64)=>new T.LatheGeometry(p.map(q=>new T.Vector2(...q)),s);
+const tube=(pts,r,s=48)=>new T.TubeGeometry(new T.CatmullRomCurve3(pts),s,r,18);
+
+// ---------- зал ----------
+add(scene,box(16,.1,24),mFloor,0,-.05,0);
+add(scene,box(16,.2,24),mWoodD,0,9,0);
+add(scene,box(16,9,.3),mWall,0,4.5,-10);
+add(scene,box(.3,9,24),mWall,8,4.5,0);
+// левая стена с тремя окнами
+for(const [z,w] of [[-9.2,2],[-4.75,2.1],[-.5,2],[3.75,2.1],[9,5]]) add(scene,box(.3,9,w+.0),mWall,-8,4.5,z);
+for(const z of [-6.95,-2.6,1.6]){ const w=2.3;
+ add(scene,box(.3,2.2,w),mWall,-8,1.1,z); add(scene,box(.3,1.2,w),mWall,-8,8.4,z);
+ for(let i=0;i<=3;i++) add(scene,box(.1,5.8,.07),mBlack,-8,5,z-w/2+i*w/3);
+ for(let i=0;i<=5;i++) add(scene,box(.1,.07,w),mBlack,-8,2.2+i*1.12,z);
+ add(scene,box(.5,.14,w+.3),mWoodD,-7.9,2.2,z);
+ for(const s of [-1,1]) for(let k=0;k<5;k++) add(scene,cyl(.1,.13,6.6,14),mRed,-7.62+.05*(k%2),4.6,z+s*(w/2+.02+k*.13));
+}
+// панели, пилястры, карниз
+for(let i=0;i<8;i++){const x=-7+i*2; add(scene,box(1.8,3.1,.12),mWood,x,1.6,-9.8); add(scene,box(1.35,2.3,.08),mWoodD,x,1.65,-9.72);}
+for(let i=0;i<11;i++){const z=-9+i*2; add(scene,box(.12,3.1,1.8),mWood,7.8,1.6,z); add(scene,box(.08,2.3,1.35),mWoodD,7.72,1.65,z); add(scene,box(.12,2,1.8),mWood,-7.8,1.05,z);}
+for(const x of [-5.2,-2.7,2.7,5.2]){ add(scene,box(.62,9,.35),mWoodD,x,4.5,-9.7); add(scene,box(.85,.35,.5),mBrass,x,8.1,-9.65); add(scene,box(.8,.4,.5),mWoodD,x,3.3,-9.65);}
+add(scene,box(16,.4,.6),mWoodD,0,8.7,-9.6);
+// герб: весы в круге
+const em=new T.Group(); em.position.set(0,6.75,-9.75); scene.add(em);
+add(em,new T.TorusGeometry(1.25,.09,20,80),mBrass); add(em,cyl(1.2,1.2,.05,64),mRed,0,0,0,Math.PI/2);
+add(em,cyl(.05,.07,1.5),mBrass,0,0,.1); add(em,cyl(.035,.035,1.5),mBrass,0,.55,.1,0,0,Math.PI/2+.12);
+for(const s of [-1,1]){const y=.55-s*.09; for(const k of [-.25,.25]) add(em,tube([V(s*.72,y,.1),V(s*.72+k,y-.75,.1)],.012,2),mBrass); add(em,lathe([[0,0],[.2,.03],[.32,.14]]),mHorn,s*.72,y-.88,.1);}
+add(em,box(.7,.09,.12),mBrass,0,-.76,.1);
+// помост судьи
+add(scene,box(7,.5,4.2),mWoodD,0,.25,-8); add(scene,box(5.6,.5,3.4),mWoodD,0,.7,-8.3);
+add(scene,box(4.6,1.5,.9),mWood,0,1.65,-7); add(scene,box(4.9,.12,1.15),mWood,0,2.45,-7);
+for(let i=0;i<4;i++) add(scene,box(.9,1.05,.08),mWoodD,-1.65+i*1.1,1.65,-6.53);
+add(scene,box(1.6,3.9,.22),mWoodD,0,2.95,-9.1); add(scene,box(1.25,3.2,.12),mRed,0,3,-8.98); add(scene,new T.SphereGeometry(.12,24,16),mBrass,-.76,4.95,-9.1); add(scene,new T.SphereGeometry(.12,24,16),mBrass,.76,4.95,-9.1);
+// скамьи публики
+for(const z of [4.4,6]) for(const s of [-1,1]){ add(scene,box(4.6,.75,.1),mWoodD,s*3.5,.85,z+.3,.12); add(scene,box(4.6,.09,.6),mWood,s*3.5,.5,z); for(const e of [-2.3,2.3]) add(scene,box(.12,1.35,.75),mWood,s*3.5+e,.67,z);}
+// ограда
+for(const s of [-1,1]){ add(scene,box(5.4,.1,.22),mWood,s*4,1,3.2); for(let i=0;i<18;i++) add(scene,lathe([[.03,0],[.06,.1],[.03,.25],[.065,.5],[.03,.75],[.05,.95]],14),mWood,s*4-2.55+i*.3,0,3.2);}
+
+function lampDesk(p,x,y,z){ add(p,cyl(.14,.17,.04),mBrass,x,y+.02,z); add(p,cyl(.018,.018,.4),mBrass,x,y+.22,z); add(p,cyl(.1,.24,.16,40),M({color:'#0c4a35',roughness:.15,clearcoat:1,side:T.DoubleSide}),x,y+.46,z); add(p,new T.SphereGeometry(.055,20,14),emis('#ffb45c',22),x,y+.4,z);}
+function books(p,x,y,z,n){let h=0;for(let i=0;i<n;i++){const t=.05+R()*.05;add(p,box(.34+R()*.1,t,.25+R()*.05),[mRed,mBlue,mWoodD,mBlack][i%4],x+R()*.04,y+h+t/2,z,0,R()*.6-.3);h+=t+.002;}}
+function papers(p,x,y,z){for(let i=0;i<5;i++)add(p,box(.21,.004,.3),mPaper,x+R()*.3-.15,y+.004*i+.003,z+R()*.14-.07,0,R()*1.2-.6);}
+
+// ---------- фигуры: мантия, перчатки, предмет вместо головы ----------
+function robe(m){const g=lathe([[0,0],[.66,0],[.62,.25],[.52,.7],[.44,1.02],[.43,1.2],[.46,1.36],[.42,1.47],[.27,1.57],[.13,1.63],[.115,1.74],[0,1.75]].reduce((a,p,i,s)=>{if(i)for(let k=1;k<5;k++){const q=s[i-1];a.push([q[0]+(p[0]-q[0])*k/4,q[1]+(p[1]-q[1])*k/4]);}else a.push(p);return a;},[]),120);
+ const a=g.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),t=Math.atan2(z,x),k=1+Math.min(1,Math.max(0,1.5-y)*2.2)*(.04*Math.sin(t*11+y*1.5)+.022*Math.sin(t*23+y));a.setXYZ(i,x*k,y,z*k*.7);}g.computeVertexNormals();return new T.Mesh(g,m);}
+function hand(p,pos,dir,point){const h=new T.Group();h.position.copy(pos);h.quaternion.setFromUnitVectors(V(0,0,1),dir.clone().normalize());p.add(h);
+ const pm=add(h,new T.SphereGeometry(.062,24,18),mWhite,0,0,.05);pm.scale.set(1.1,.6,1.35);
+ for(let i=0;i<4;i++){const x=-.048+i*.032,l=point&&i>0; const f=add(h,new T.CapsuleGeometry(.0165,l?.05:.1,6,12),mWhite,x,l?-.03:0,l?.11:.165,l?2.3:Math.PI/2,0,0);}
+ add(h,new T.CapsuleGeometry(.018,.07,6,12),mWhite,.075,.01,.075,Math.PI/2,0,-.6);
+ add(h,cyl(.075,.06,.07,24),mWhite,0,0,-.03,Math.PI/2);}
+function arm(p,m,a,b,c,point){const cv=new T.CatmullRomCurve3([a,b,c]);const g=new T.TubeGeometry(cv,40,.1,24),n=g.attributes.position;
+ for(let i=0;i<=40;i++){const q=cv.getPointAt(i/40),k=1.15-.25*Math.sin(i/40*3.1)+(i>26?(i-26)*.045:0)+.05*Math.sin(i*1.1);for(let j=0;j<=24;j++){const u=i*25+j;n.setXYZ(u,q.x+(n.getX(u)-q.x)*k,q.y+(n.getY(u)-q.y)*k,q.z+(n.getZ(u)-q.z)*k);}}g.computeVertexNormals();
+ const mm=m.clone();mm.side=T.DoubleSide;add(p,g,mm);add(p,new T.SphereGeometry(.13,24,18),m,a.x,a.y,a.z);hand(p,c,c.clone().sub(b),point);}
+function jabot(p){[[1.6,.17,.7],[1.52,.27,.85],[1.44,.325,1],[1.355,.35,1.15],[1.27,.35,1.25]].forEach(([y,z,k],i)=>{for(const o of [-1,0,1]){const m=add(p,new T.SphereGeometry(.05,20,14),mWhite,o*.045*k,y-Math.abs(o)*-.008,z-Math.abs(o)*.008,-.25,0,o*.25);m.scale.set(.75*k,1.05,.5);}});add(p,new T.TorusGeometry(.125,.035,14,40),mWhite,0,1.65,0,Math.PI/2);
+ for(const o of [-1,1])add(p,tube([V(o*.12,1.63,.1),V(o*.17,1.5,.27),V(o*.16,1.3,.33),V(o*.17,1,.33),V(o*.2,.6,.38)],.022),mBlack);}
+function desk(p){add(p,box(2.3,.95,.12),mWood,0,.5,1.35);for(let i=0;i<3;i++)add(p,box(.6,.65,.06),mWoodD,-.73+i*.73,.5,1.42);add(p,box(2.6,.08,1),mWood,0,1,1);for(const s of [-1,1])add(p,box(.1,.95,.8),mWood,s*1.1,.5,.98);}
+
+const G={};
+{ // Прокурор — допросная лампа
+ const p=G.p=new T.Group();p.position.set(-4.1,.02,-1.3);p.rotation.y=.86;scene.add(p);p.add(robe(rRed));jabot(p);const n1=p.children.length;desk(p);const n2=p.children.length;
+ arm(p,rRed,V(.36,1.42,0),V(.62,1.2,.3),V(.74,1.42,.72),true); arm(p,rRed,V(-.36,1.42,0),V(-.6,1.12,.25),V(-.45,1.09,.66),false);
+ add(p,tube([V(0,1.7,0),V(0,1.88,-.03),V(0,2.02,-.1),V(0,2.14,-.08)],.035),mBrass);
+ const h=new T.Group();h.position.set(0,2.16,-.04);h.rotation.set(.18,.12,0);p.add(h);
+ const sh=add(h,lathe([[.05,-.2],[.1,-.18],[.12,-.1],[.17,-.03],[.27,.1],[.335,.24],[.35,.25],[.34,.26]]),mRedEn,0,0,0,Math.PI/2);
+ add(h,cyl(.07,.07,.12),mBrass,0,0,-.2,Math.PI/2); G.pb=add(h,new T.SphereGeometry(.105,32,24),emis('#ffd08a',4),0,0,.09);
+ var PB=new Set(p.children.filter((o,i)=>i<n1||i>=n2));papers(p,.05,1.045,.95);books(p,-.95,1.04,.95,6);lampDesk(p,1.05,1.04,.9);
+}
+{ // Адвокат — граммофон
+ const p=G.a=new T.Group();p.position.set(4.1,.02,-1.3);p.rotation.y=-.86;scene.add(p);p.add(robe(rBlue));jabot(p);desk(p);
+ arm(p,rBlue,V(.36,1.42,0),V(.68,1.12,.2),V(.86,1.34,.55),false); arm(p,rBlue,V(-.36,1.42,0),V(-.68,1.12,.2),V(-.84,1.3,.56),false);
+ add(p,box(.3,.13,.3),mWood,0,1.79,0);add(p,cyl(.13,.13,.02),mBlack,0,1.865,0);
+ add(p,tube([V(0,1.86,-.08),V(0,1.98,-.16),V(0,2.12,-.13),V(0,2.17,0)],.032),mBrass);
+ const h=new T.Group();h.position.set(0,2.17,-.02);h.rotation.set(-.1,-.08,0);p.add(h);
+ const g=lathe([[.03,0],[.045,.1],[.075,.2],[.13,.3],[.23,.4],[.36,.47],[.42,.48]],96),q=g.attributes.position;
+ for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i),r=Math.hypot(x,z),k=1+.07*(r/.42)*Math.abs(Math.sin(Math.atan2(z,x)*5));q.setXYZ(i,x*k,y,z*k);}g.computeVertexNormals();
+ add(h,g,mHorn,0,0,0,Math.PI/2); papers(p,.1,1.045,.95);books(p,.95,1.04,.95,5);lampDesk(p,-1.05,1.04,.9);
+}
+{ // Судья — часы
+ const p=G.j=new T.Group();p.position.set(0,1.5,-8.05);scene.add(p);p.add(robe(rJ));jabot(p);
+ arm(p,rJ,V(.36,1.42,0),V(.74,1.12,.35),V(.6,1.14,.82),false); arm(p,rJ,V(-.36,1.42,0),V(-.74,1.12,.35),V(-.62,1.13,.84),false);
+ const h=new T.Group();h.position.set(0,2.1,.02);h.rotation.x=.08;p.add(h);
+ add(h,cyl(.36,.36,.2,72),mBrass,0,0,0,Math.PI/2);G.jf=add(h,cyl(.31,.31,.02,72),new T.MeshStandardMaterial({color:'#efe3c4',emissive:'#ffdf9e',emissiveIntensity:.5}),0,0,.1,Math.PI/2);
+ add(h,new T.TorusGeometry(.335,.035,18,80),mBrass,0,0,.1);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;add(h,box(i%3?.014:.028,i%3?.04:.07,.012),mBlack,Math.sin(a)*.262,Math.cos(a)*.262,.116,0,0,-a);}
+ add(h,box(.024,.17,.012),mBlack,-.055,.055,.122,0,0,.8);add(h,box(.016,.24,.012),mBlack,.03,.105,.128,0,0,-.28);add(h,cyl(.025,.025,.03),mBrass,0,0,.125,Math.PI/2);
+ for(const s of [-1,1])add(h,lathe([[0,.1],[.08,.085],[.12,.04],[.13,0]]),mHorn,s*.2,.37,0,0,0,-s*.5); add(p,cyl(.06,.09,.14),mBrass,0,1.76,0);
+ // молоток
+ add(scene,cyl(.17,.19,.06),mWoodD,1.15,2.54,-6.95);add(scene,cyl(.09,.09,.28),mWood,1.15,2.66,-6.95,Math.PI/2,0,.5);add(scene,cyl(.022,.028,.6),mWood,1.45,2.64,-6.85,0,.3,Math.PI/2);
+ books(scene,-1.6,2.51,-7,7);lampDesk(scene,1.9,2.51,-7);papers(scene,-.2,2.515,-6.85);
+}
+// люстры
+for(const z of [-1.5,5]){add(scene,cyl(.02,.02,2.6),mBrass,0,7.7,z);add(scene,new T.TorusGeometry(.95,.045,14,64),mBrass,0,6.4,z,Math.PI/2);for(let i=0;i<8;i++){const a=i*Math.PI/4;add(scene,cyl(.03,.03,.16),mWhite,Math.cos(a)*.95,6.5,z+Math.sin(a)*.95);add(scene,new T.SphereGeometry(.05,14,10),emis('#ff9d45',9),Math.cos(a)*.95,6.64,z+Math.sin(a)*.95);}}
+
+// ---------- свет ----------
+scene.traverse(o=>{if(o.isMesh){const e=o.material.emissive&&o.material.emissiveIntensity>2;o.castShadow=!e;o.receiveShadow=!e;}});
+const J=[];   // источники, которые дрожат между проходами: так тени становятся мягкими
+function spot(c,i,x,y,z,tx,ty,tz,an,soft=.22,shadow=true){const l=new T.SpotLight(c,i,0,an,.75,1.6);l.position.set(x,y,z);l.target.position.set(tx,ty,tz);
+ if(shadow){l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.bias=-.0006;l.shadow.normalBias=.012;l.shadow.camera.near=.3;l.shadow.camera.far=30;J.push([l,l.position.clone(),soft]);}scene.add(l,l.target);return l;}
+const moon=new T.DirectionalLight('#8fbdf0',5);moon.position.set(-15,10.5,-.5);moon.target.position.set(-1,0,-2.2);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);
+Object.assign(moon.shadow.camera,{left:-12,right:12,top:10,bottom:-10,near:.5,far:40});moon.shadow.bias=-.0006;moon.shadow.normalBias=.01;scene.add(moon,moon.target);J.push([moon,moon.position.clone(),.3]);
+const point=(c,i,x,y,z,d=0)=>{const l=new T.PointLight(c,i,d,1.8);l.position.set(x,y,z);scene.add(l);return l;};
+for(const g of [G.p,G.a]){const s=g===G.p?1:-1,v=V(s*1.05,1.36,.9);g.localToWorld(v);point('#ffad5c',2.2,v.x,v.y,v.z,3.5);}
+point('#ffad5c',2.4,1.9,2.86,-7,4);
+for(const z of [-4,2])point('#ff9a48',16,0,6.2,z,9);
+for(const z of [-6.95,-2.6,1.6])point('#6ea4d8',11,-6.6,4.6,z,8);   // отсвет ночного неба у окон
+const amb=new T.HemisphereLight('#4a6f86','#4a2a18',.95);scene.add(amb);
+// стекло с ночным небом
+add(scene,new T.PlaneGeometry(14,7),new T.MeshBasicMaterial({map:tex(g=>{const q=g.createLinearGradient(0,0,0,512);q.addColorStop(0,'#0d2036');q.addColorStop(1,'#4f7da3');g.fillStyle=q;g.fillRect(0,0,512,512);for(let i=0;i<60;i++){g.globalAlpha=.07;g.fillStyle='#b8d4ec';g.beginPath();g.ellipse(R()*512,R()*512,60+R()*90,10+R()*22,-.1,0,7);g.fill();}})}),-8.6,5,-2.6,0,Math.PI/2).castShadow=false;
+const L={p:spot('#ffbf78',0,.6,6,2.6,-4,1.5,-1.1,.3),a:spot('#ffbf78',0,-.6,6,2.6,4,1.5,-1.1,.3),j:spot('#ffc98a',0,1.8,7.6,-2.6,0,2.6,-8,.3),
+ pr:spot('#ff6a38',0,-7,3.8,-3.8,-4.1,1.9,-1.3,.5,0,false),ar:spot('#4fb6d2',0,7,3.8,-3.8,4.1,1.9,-1.3,.5,0,false),jr:spot('#ff9d50',0,0,4.4,-8.9,0,6.6,-9.7,1.1,0,false)};
+L.x=spot('#ffd9a0',0,0,8.2,3.5,0,.4,2,.42);
+// задняя стена с дверями, её видно с места судьи
+add(scene,box(16,9,.3),mWall,0,4.5,11.9);for(const x of [-1,1]){add(scene,box(1.9,4.6,.2),mWood,x,2.3,11.65);add(scene,box(1.4,1.7,.1),mWoodD,x,3.3,11.5);add(scene,box(1.4,1.5,.1),mWoodD,x,1.2,11.5);add(scene,new T.SphereGeometry(.09,20,14),mBrass,x*.25,2.2,11.45);}
+const BASE=Object.fromEntries(Object.entries(L).map(([k,l])=>[k,l.color.getStyle()]));
+const SHOTS={
+ hall:{c:[0,2.9,9.8],t:[0,2.9,-4],f:43,l:{p:260,a:260,j:330,pr:60,ar:60,jr:16},pb:5},
+ prosecutor:{c:[-1.35,1.95,1.25],t:[-3.85,1.5,-1.05],f:43,l:{p:240,pr:90,a:20,j:90,jr:12},pb:7},
+ advocate:{c:[1.35,1.95,1.25],t:[3.85,1.5,-1.05],f:43,l:{a:240,ar:90,p:20,j:90,jr:12},pb:1},
+ judge:{c:[-1.5,3.0,-3.6],t:[.1,3.05,-8],f:42,l:{j:330,p:40,a:40,jr:22},pb:1},
+ hero:{c:[-.6,2.8,9.4],t:[-4.3,2.95,-4],f:43,l:{p:260,a:260,j:330,pr:60,ar:60,jr:16},pb:5},
+ windows:{c:[3.4,2.1,3.2],t:[-8,3.1,-3.2],f:42,l:{p:170,pr:60,j:60,jr:8},pb:4},
+ emblem:{c:[-2.4,1.5,-1.2],t:[.5,5.3,-9],f:52,l:{j:300,jr:40},pb:1},
+ gavel:{c:[.35,3.15,-5.65],t:[1.55,2.62,-7],f:42,l:{j:260,jr:14},pb:1},
+ bench:{c:[1.5,4.3,-6.1],t:[-.5,1.3,3],f:58,l:{p:240,a:240,pr:50,ar:50,j:60},pb:5},
+ papers:{c:[4.0,2.55,.35],t:[3.15,1.0,-.55],f:44,l:{a:220,ar:60},pb:1},
+ events:{c:[0,2.9,9.8],t:[0,2.9,-4],f:43,l:{p:50,a:50,j:60,jr:6,x:900},xc:'#ffd9a0',pb:1},
+ role:{c:[.4,2.2,3.2],t:[-4,1.6,-1.4],f:46,l:{p:320,pr:0,j:60,jr:8},pb:1,hide:'p'},
+ debate:{c:[0,2.3,7.2],t:[0,1.9,-4],f:43,l:{p:330,a:330,pr:90,ar:90},pb:6,dim:1},
+ chaos:{c:[-1.2,1.5,7.6],t:[.3,2.9,-4],f:52,roll:.13,l:{p:320,a:320,j:380,pr:200,ar:200,jr:40,x:500},xc:'#b43cff',cols:{p:'#ff3b2a',a:'#35ff9a',j:'#c77dff',jr:'#3f7bff'},pb:9}};
+
+const W=1920,H=1080,rd=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});rd.setPixelRatio(1);rd.setSize(W,H,false);
+rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.1;rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;document.body.append(rd.domElement);
+const cam=new T.PerspectiveCamera(40,W/H,.05,60), pm=new T.PMREMGenerator(rd);
+const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b);}return r;};
+window.shot=async(name,n=48)=>{const s=SHOTS[name],gl=rd.getContext(),buf=new Uint8Array(W*H*4),sum=new Float32Array(W*H*4);
+ for(const k in L)L[k].intensity=s.l[k]||0;G.pb.material.emissiveIntensity=s.pb;
+ for(const k in L)L[k].color.set((s.cols&&s.cols[k])||(k==='x'&&s.xc)||BASE[k]);
+ G.p.visible=true;for(const o of G.p.children)o.visible=!(s.hide&&PB.has(o));G.j.visible=!s.dim;
+ // отражения и отражённый свет берём из самой сцены
+ scene.environment=null;const rt=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType}),cc=new T.CubeCamera(.1,60,rt);cc.position.set(0,2.6,0);scene.add(cc);cc.update(rd,scene);scene.remove(cc);
+ scene.environment=pm.fromCubemap(rt.texture).texture;scene.environmentIntensity=2.4;
+ cam.fov=s.f;cam.position.set(...s.c);cam.lookAt(...s.t);cam.rotateZ(s.roll||0);
+ for(let i=1;i<=n;i++){for(const [l,p,r] of J)l.position.set(p.x+(halton(i,2)-.5)*2*r,p.y+(halton(i,3)-.5)*2*r,p.z+(halton(i,5)-.5)*2*r);
+  cam.setViewOffset(W,H,halton(i,2)-.5,halton(i,3)-.5,W,H);rd.render(scene,cam);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,buf);
+  for(let k=0;k<buf.length;k++)sum[k]+=buf[k];st.textContent=name+' '+i;if(i%6===0)await new Promise(r=>setTimeout(r));}
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),d=g.createImageData(W,H);
+ for(let y=0;y<H;y++)for(let x=0;x<W*4;x++)d.data[y*W*4+x]=sum[(H-1-y)*W*4+x]/n+Math.random()*.99;
+ g.putImageData(d,0,0);const b=await new Promise(r=>c.toBlob(r,'image/png'));await fetch('/save/'+name+'.png',{method:'POST',body:b});return name;};
+window.SHOTS=SHOTS;window.go=(n,names=Object.keys(SHOTS))=>{window.res=null;(async()=>{const t=performance.now();for(const k of names)await shot(k,n);return 'ok '+Math.round(performance.now()-t)+'мс';})().then(r=>{window.res=r;st.textContent='снято';},e=>{window.res=String(e.stack||e);st.textContent='снято';});};
+st.textContent='готово';
+</script>

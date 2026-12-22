@@ -1,247 +1,90 @@
 {% extends "base.html" %}
-{% import '_macros.html' as ui %}
-
-{% block title %}Состав суда — BinaryClash{% endblock %}
-
+{% import '_macros.html' as ui with context %}
+{% block title %}Состав суда: BinaryClash{% endblock %}
 {% block content %}
-{% set seat_label = {'prosecutor': 'Сторона обвинения', 'advocate': 'Сторона защиты', 'judge': 'Председательствующий'} %}
-{% set seat_letter = {'prosecutor': 'П', 'advocate': 'А', 'judge': 'С'} %}
+<div class="flow"><section style="padding-top:104px">
+    <h1>Кто будет спорить?</h1>
+    <p class="dim">Выберите место, потом модель для него.</p>
 
-<section class="wrap page">
-    <header class="page-head">
-        <span class="kicker" data-reveal>Классический суд <i>/</i> шаг <b>1</b> из 3</span>
-        <h1 class="page-title" data-reveal style="--i:1">Соберите <em>состав</em> суда</h1>
-        <p class="page-lede" data-reveal style="--i:2">Назначьте нейросеть на каждую роль. Выберите место в зале, затем карточку модели из картотеки&nbsp;— на неё ляжет печать.</p>
-    </header>
-
-    <div class="bench" data-reveal style="--i:3">
+    <div class="seats">
         {% for role in roles %}
-        <button type="button" class="seat seat--{{ role.key }}{% if loop.first %} is-active{% endif %}" data-role="{{ role.key }}" data-hand="circle">
-            <span class="seat__seal" aria-hidden="true">{{ seat_letter.get(role.key, role.name[0]) }}</span>
-            <span class="seat__label">{{ seat_label.get(role.key, 'Участник') }}</span>
-            <span class="seat__role">{{ role.name }}</span>
-            <span class="seat__model">Модель не назначена</span>
-        </button>
+        <button type="button" data-role="{{ role.key }}" aria-pressed="false">{{ ui.img(role.key) }}<strong>{{ role.name }}</strong><span class="model">Место свободно</span></button>
         {% endfor %}
     </div>
 
-    <div class="tally" data-reveal style="--i:4">
-        <span class="tally__text">Назначено <b id="smCount">0</b> из 3 мест</span>
-        <div class="tally__bar" aria-hidden="true"><span id="smBar"></span></div>
+    <div class="filters">
+        <label>Скорость<select data-filter="speed"><option value="">Любая</option><option value="instant">Мгновенно</option><option value="fast">Быстро</option><option value="mid">Средне</option></select></label>
+        <label>Сила<select data-filter="strength"><option value="">Любая</option>{% for n in [5, 4, 3, 2] %}<option value="{{ n }}">{{ n }} из 5</option>{% endfor %}</select></label>
+        <label>Сервис<select data-filter="service"><option value="">Все</option>{% for s in models|map(attribute='service')|unique|sort %}<option>{{ s }}</option>{% endfor %}</select></label>
+        <label>Расход<select data-filter="tokens"><option value="">Любой</option>{% for t in models|map(attribute='tokens')|unique|sort %}<option>{{ t }}</option>{% endfor %}</select></label>
     </div>
 
-    <div class="filters" data-reveal>
-        <div class="field">
-            <label class="field__label" for="filterSpeed">Скорость</label>
-            <div class="field__control">
-                <select id="filterSpeed" class="select">
-                    <option value="all">Любая</option>
-                    <option value="instant">Мгновенно</option>
-                    <option value="fast">Быстро</option>
-                    <option value="mid">Средне</option>
-                </select>
-            </div>
-        </div>
-        <div class="field">
-            <label class="field__label" for="filterStrength">Сила</label>
-            <div class="field__control">
-                <select id="filterStrength" class="select">
-                    <option value="all">Любая</option>
-                    <option value="5">5 из 5</option>
-                    <option value="4">4 из 5</option>
-                    <option value="3">3 из 5</option>
-                    <option value="2">2 из 5</option>
-                </select>
-            </div>
-        </div>
-        <div class="field">
-            <label class="field__label" for="filterService">Сервис</label>
-            <div class="field__control">
-                <select id="filterService" class="select">
-                    <option value="all">Все</option>
-                    {% set services = [] %}
-                    {% for m in models %}
-                        {% if m.service not in services %}{% set _ = services.append(m.service) %}{% endif %}
-                    {% endfor %}
-                    {% for s in services|sort %}<option value="{{ s|lower }}">{{ s }}</option>{% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="field">
-            <label class="field__label" for="filterTokens">Расход токенов</label>
-            <div class="field__control">
-                <select id="filterTokens" class="select">
-                    <option value="all">Любой</option>
-                    <option value="экономная">Экономный</option>
-                    <option value="средняя">Средний</option>
-                    <option value="затратная">Затратный</option>
-                </select>
-            </div>
-        </div>
-        <button type="button" class="btn-text" onclick="resetFilters()">
-            <svg class="spin-on-hover" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-            Сбросить
-        </button>
-    </div>
+    <table>
+        <thead><tr><th>Модель</th><th class="hide">Сервис</th><th>Сила</th><th>Скорость</th><th class="hide">Расход</th></tr></thead>
+        <tbody id="models">
+            {% for m in models %}
+            <tr data-id="{{ m.id }}" data-name="{{ m.name }}" data-speed="{{ m.speed_cls }}" data-strength="{{ m.strength }}" data-service="{{ m.service }}" data-tokens="{{ m.tokens }}">
+                <td><button type="button">{{ m.name }} <small></small></button></td><td class="hide">{{ m.service }}</td><td>{{ m.strength }} из 5</td><td>{{ m.speed }}</td><td class="hide">{{ m.tokens }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p id="nothing" class="dim" style="padding:18px 0" hidden>Таких моделей нет. <button type="button" id="resetFilters" class="jud">Сбросить фильтры</button></p>
 
-    <div class="gallery-head">
-        <p class="gallery-head__hint" id="smHint">Подбираем модель на место: <b>Прокурор</b></p>
-        <span class="kicker" id="smTotal">{{ models|length }} моделей</span>
-    </div>
-
-    <div class="cat-grid" id="smGrid">
-        {% for m in models %}
-        {% set tok = m.tokens|lower|replace(' ', '_')|replace('ё', 'е') %}
-        <button type="button" class="card-cat" data-id="{{ m.id }}" data-name="{{ m.name }}"
-                data-strength="{{ m.strength }}" data-service="{{ m.service|lower }}"
-                data-speed="{{ m.speed_cls }}" data-tokens="{{ tok }}">
-            <span class="card-cat__top"><span>№&nbsp;{{ '%02d'|format(loop.index) }}</span><span>{{ m.service }}</span></span>
-            <span class="card-cat__name">{{ m.name }}</span>
-            <span class="card-cat__row">
-                <span class="k">Сила</span>
-                <span class="pips" title="Сила модели: {{ m.strength }} из 5">{% for i in range(5) %}<i class="{% if i < m.strength %}on{% endif %}"></i>{% endfor %}</span>
-            </span>
-            <span class="card-cat__row"><span class="k">Скорость</span><span>{{ m.speed }}</span></span>
-            <span class="card-cat__row"><span class="k">Расход</span><span>{{ m.tokens }}</span></span>
-            <span class="card-cat__stamps" aria-hidden="true"></span>
-        </button>
-        {% endfor %}
-    </div>
-
-    <div class="empty" id="smEmpty" style="display:none;">
-        <p>В картотеке нет моделей под такие условия.</p>
-        <button type="button" class="btn btn--ghost btn--sm" onclick="resetFilters()">Сбросить фильтры</button>
-    </div>
-
-    <form class="launch" method="post" id="smForm">
-        <input type="hidden" name="prosecutor" id="inpProsecutor">
-        <input type="hidden" name="advocate" id="inpAdvocate">
-        <input type="hidden" name="judge" id="inpJudge">
-        <div class="launch__summary" id="smSummary">
-            <span><b class="p">П</b> — не назначен</span>
-            <span><b class="a">А</b> — не назначен</span>
-            <span><b class="s">С</b> — не назначен</span>
-        </div>
-        <button type="submit" class="btn" id="smStart" disabled>Далее {{ ui.arrow() }}</button>
-    </form>
-</section>
-
+    <form class="next" method="post">
+        <input type="hidden" name="prosecutor"><input type="hidden" name="advocate"><input type="hidden" name="judge">
+        <a class="alt" href="/select_mode">Назад</a><button class="go" id="go" type="submit" disabled>Дальше</button>
+    </form></section>
+    {{ ui.footer() }}
+</div>
 <script>
-(function() {
-    var roleOrder = ['prosecutor', 'advocate', 'judge'];
-    var roleNames = { prosecutor: 'Прокурор', advocate: 'Адвокат', judge: 'Судья' };
-    var roleShort = { prosecutor: 'П', advocate: 'А', judge: 'С' };
-    var roleCls = { prosecutor: 'p', advocate: 'a', judge: 's' };
-    var state = { prosecutor: null, advocate: null, judge: null };
-    var active = 'prosecutor';
+(function () {
+    var NAMES = { prosecutor: 'прокурор', advocate: 'адвокат', judge: 'судья' };
+    var COLORS = { prosecutor: 'var(--pro)', advocate: 'var(--adv)', judge: 'var(--lamp)' };
+    var seats = Array.from(document.querySelectorAll('.seats button'));
+    var rows = Array.from(document.querySelectorAll('#models tr'));
+    var filters = Array.from(document.querySelectorAll('[data-filter]'));
+    var form = document.querySelector('form.next');
+    var active = seats[0].dataset.role;
 
-    var roleEls = {}, inputEls = {
-        prosecutor: document.getElementById('inpProsecutor'),
-        advocate: document.getElementById('inpAdvocate'),
-        judge: document.getElementById('inpJudge')
-    };
-    var cards = document.querySelectorAll('.card-cat');
-
-    document.querySelectorAll('.seat').forEach(function(el) {
-        roleEls[el.dataset.role] = el;
-        el.addEventListener('click', function() { setActive(el.dataset.role); });
-    });
-
-    var filters = {
-        speed: document.getElementById('filterSpeed'),
-        strength: document.getElementById('filterStrength'),
-        service: document.getElementById('filterService'),
-        tokens: document.getElementById('filterTokens')
-    };
-
-    function plural(n) {
-        var m10 = n % 10, m100 = n % 100;
-        if (m10 === 1 && m100 !== 11) return 'модель';
-        if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return 'модели';
-        return 'моделей';
-    }
-
-    function filterModels() {
-        var visible = 0;
-        cards.forEach(function(card) {
-            var show = true;
-            if (filters.speed.value !== 'all' && card.dataset.speed !== filters.speed.value) show = false;
-            if (filters.strength.value !== 'all' && card.dataset.strength !== filters.strength.value) show = false;
-            if (filters.service.value !== 'all' && card.dataset.service !== filters.service.value) show = false;
-            if (filters.tokens.value !== 'all' && card.dataset.tokens !== filters.tokens.value) show = false;
-            card.style.display = show ? '' : 'none';
-            if (show) visible++;
+    function paint() {
+        seats.forEach(function (s) {
+            var role = s.dataset.role;
+            var row = rows.find(function (r) { return r.dataset.id === form.elements[role].value; });
+            s.style.setProperty('--c', COLORS[role]);
+            s.setAttribute('aria-pressed', role === active);
+            s.querySelector('.model').textContent = row ? row.dataset.name : 'Место свободно';
         });
-        document.getElementById('smEmpty').style.display = visible === 0 ? 'grid' : 'none';
-        document.getElementById('smTotal').textContent = visible + ' ' + plural(visible);
-    }
-
-    Object.values(filters).forEach(function(el) { el.addEventListener('change', filterModels); });
-
-    window.resetFilters = function() {
-        Object.values(filters).forEach(function(el) { el.value = 'all'; });
-        filterModels();
-    };
-
-    function setActive(role) {
-        active = role;
-        Object.keys(roleEls).forEach(function(k) { roleEls[k].classList.toggle('is-active', k === role); });
-        document.getElementById('smHint').innerHTML = 'Подбираем модель на место: <b>' + roleNames[role] + '</b>';
-    }
-
-    // Печати на карточках: добавляем только новые, чтобы старые не «шлёпались» заново
-    function refreshStamps() {
-        cards.forEach(function(card) {
-            var box = card.querySelector('.card-cat__stamps');
-            var picked = false;
-            roleOrder.forEach(function(role) {
-                var has = state[role] && state[role].id === card.dataset.id;
-                var el = box.querySelector('.rb--' + role);
-                if (has && !el) {
-                    el = document.createElement('span');
-                    el.className = 'rb rb--' + role;
-                    el.textContent = roleShort[role];
-                    box.appendChild(el);
-                } else if (!has && el) {
-                    el.remove();
-                }
-                if (has) picked = true;
-            });
-            card.classList.toggle('is-picked', picked);
+        document.getElementById('models').style.setProperty('--c', COLORS[active]);
+        rows.forEach(function (r) {
+            var roles = Object.keys(NAMES).filter(function (k) { return form.elements[k].value === r.dataset.id; });
+            r.classList.toggle('on', roles.indexOf(active) !== -1);
+            r.querySelector('small').textContent = roles.map(function (k) { return NAMES[k]; }).join(', ');
         });
+        document.getElementById('go').disabled = seats.some(function (s) { return !form.elements[s.dataset.role].value; });
+    }
+    function filter() {
+        rows.forEach(function (r) {
+            r.hidden = filters.some(function (f) { return f.value && r.dataset[f.dataset.filter] !== f.value; });
+        });
+        document.getElementById('nothing').hidden = rows.some(function (r) { return !r.hidden; });
     }
 
-    function refreshSummary() {
-        var html = roleOrder.map(function(r) {
-            var name = state[r] ? state[r].name : 'не назначен';
-            return '<span><b class="' + roleCls[r] + '">' + roleShort[r] + '</b> — ' + name.replace(/</g, '&lt;') + '</span>';
-        }).join('');
-        document.getElementById('smSummary').innerHTML = html;
-    }
-
-    cards.forEach(function(card) {
-        card.addEventListener('click', function() {
-            state[active] = { id: card.dataset.id, name: card.dataset.name };
-            var count = 0;
-            roleOrder.forEach(function(r) {
-                var el = roleEls[r];
-                if (state[r]) {
-                    el.querySelector('.seat__model').textContent = state[r].name;
-                    el.classList.add('is-filled');
-                    inputEls[r].value = state[r].id;
-                    count++;
-                }
-            });
-            document.getElementById('smCount').textContent = count;
-            document.getElementById('smBar').style.width = (count / 3 * 100) + '%';
-            document.getElementById('smStart').disabled = (count < 3);
-            refreshStamps();
-            refreshSummary();
-
-            var next = roleOrder.find(function(r) { return !state[r]; });
-            if (next) setActive(next);
+    seats.forEach(function (s) { s.addEventListener('click', function () { active = s.dataset.role; paint(); }); });
+    rows.forEach(function (r) {
+        r.addEventListener('click', function () {
+            form.elements[active].value = r.dataset.id;
+            // Переходим к следующему свободному месту
+            var next = seats.find(function (s) { return !form.elements[s.dataset.role].value; });
+            if (next) active = next.dataset.role;
+            paint();
         });
     });
+    filters.forEach(function (f) { f.addEventListener('change', filter); });
+    document.getElementById('resetFilters').addEventListener('click', function () {
+        filters.forEach(function (f) { f.value = ''; });
+        filter();
+    });
+    paint();
 })();
 </script>
 {% endblock %}

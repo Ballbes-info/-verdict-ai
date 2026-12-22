@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{% block title %}Вход: BinaryClash{% endblock %}
+{% block content %}
+{% if login_error or reset_success %}
+<div class="toast-container">
+    {% if login_error %}{{ ui.toast('Почта или пароль не подходят', 'Не удалось войти') }}{% endif %}
+    {% if reset_success %}{{ ui.toast('Войдите с новым паролем', 'Пароль изменён', 'success') }}{% endif %}
+</div>
+{% endif %}
+<div class="split">{{ ui.view('windows') }}<div class="col mid"><div>
+    <h1>Вход</h1>
+    <form method="post" action="/login">
+        <label>Почта<input type="email" name="email" value="{{ email or '' }}" placeholder="name@mail.ru" autocomplete="email" required></label>
+        <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="row" style="margin-top:22px"><button class="go" type="submit">Войти</button><a class="alt" href="/auth/google">Через Google</a></div>
+    </form>
+    <div class="links"><a class="quiet" href="/reset_password">Забыли пароль?</a><a class="quiet" href="/register">Создать аккаунт</a></div>
+</div></div></div>
+{% endblock %}

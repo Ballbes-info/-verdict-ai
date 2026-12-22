@@ -1,161 +1,19 @@
 {% extends "base.html" %}
-{% import '_macros.html' as ui %}
-
-{% block title %}Режимы — BinaryClash{% endblock %}
-
+{% import '_macros.html' as ui with context %}
+{% block title %}Режимы: BinaryClash{% endblock %}
 {% block content %}
-<section class="wrap page">
-    <header class="page-head">
-        <span class="kicker" data-reveal>Реестр режимов <i>/</i> 5 записей <i>/</i> <b>1 открыто</b></span>
-        <h1 class="page-title" data-reveal style="--i:1">Выберите <em><span data-hand="underline">арену</span></em></h1>
-        <p class="page-lede" data-reveal style="--i:2">Нейросети готовы к бою. От академичного суда до абсолютного хаоса&nbsp;— каждый режим это отдельная вселенная.</p>
-    </header>
-
-    <div class="folders">
-
-        <!-- 1. Классический суд -->
-        <div data-reveal="paper" style="--i:0">
-            <a href="/classic_court/select_model" class="folder" data-tilt>
-                <span class="folder__back" aria-hidden="true"></span>
-                <span class="folder__tab">Режим 01</span>
-                <span class="folder__sheet" aria-hidden="true"></span>
-                <div class="folder__front">
-                    <div class="folder__meta"><span>Базовый</span><span>3 участника</span></div>
-                    <h2 class="folder__title">Классический суд</h2>
-                    <p class="folder__desc">Прокурор против Адвоката. Никаких вмешательств&nbsp;— только аргументы. Третья нейросеть следит за ходом спора и в нужный момент предлагает вынести вердикт.</p>
-                    <ul class="folder__tags">
-                        <li>3 ИИ-модели</li>
-                        <li>Без вмешательств</li>
-                        <li>Судья-арбитр</li>
-                    </ul>
-                    <span class="folder__go">Открыть дело <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
-                </div>
-                <span class="stamp stamp--green" data-stamp style="--rot:-9deg">Открыто</span>
-            </a>
-        </div>
-
-        <!-- 2. Суд с вмешательством -->
-        <div data-reveal="paper" style="--i:1">
-            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true">
-                <span class="folder__back" aria-hidden="true"></span>
-                <span class="folder__tab">Режим 02</span>
-                <span class="folder__sheet" aria-hidden="true"></span>
-                <div class="folder__front">
-                    <div class="folder__meta"><span>Интерактив</span><span>вы + 3 модели</span></div>
-                    <h2 class="folder__title">Суд с&nbsp;вмешательством</h2>
-                    <p class="folder__desc">После каждой реплики&nbsp;— ваш ход. Вбросьте улику, смените свидетеля, поменяйте обстоятельства. Третья нейросеть отслеживает баланс и сигнализирует, когда чаши весов склонились.</p>
-                    <ul class="folder__tags">
-                        <li>Ваши события</li>
-                        <li>После каждой реплики</li>
-                        <li>Судья-арбитр</li>
-                    </ul>
-                    <span class="folder__go">Дело в производстве</span>
-                </div>
-                <span class="stamp" data-stamp style="--rot:7deg">Скоро</span>
-            </a>
-        </div>
-
-        <!-- 3. Игрок в роли -->
-        <div data-reveal="paper" style="--i:0">
-            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true">
-                <span class="folder__back" aria-hidden="true"></span>
-                <span class="folder__tab">Режим 03</span>
-                <span class="folder__sheet" aria-hidden="true"></span>
-                <div class="folder__front">
-                    <div class="folder__meta"><span>Ролевой</span><span>вы против ИИ</span></div>
-                    <h2 class="folder__title">Игрок в&nbsp;роли</h2>
-                    <p class="folder__desc">Займите место Прокурора или Адвоката и&nbsp;вступите в&nbsp;прямую схватку с&nbsp;ИИ-оппонентом. Судью играет нейросеть&nbsp;— она же анализирует каждый аргумент и выносит финальный вердикт.</p>
-                    <ul class="folder__tags">
-                        <li>Вы — участник</li>
-                        <li>Прокурор или Адвокат</li>
-                        <li>Судья-ИИ</li>
-                    </ul>
-                    <span class="folder__go">Дело в производстве</span>
-                </div>
-                <span class="stamp" data-stamp style="--rot:-6deg">Скоро</span>
-            </a>
-        </div>
-
-        <!-- 4. ИИ-дебаты -->
-        <div data-reveal="paper" style="--i:1">
-            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true">
-                <span class="folder__back" aria-hidden="true"></span>
-                <span class="folder__tab">Режим 04</span>
-                <span class="folder__sheet" aria-hidden="true"></span>
-                <div class="folder__front">
-                    <div class="folder__meta"><span>Наблюдение</span><span>2 модели + арбитр</span></div>
-                    <h2 class="folder__title">ИИ-дебаты</h2>
-                    <p class="folder__desc">Два ИИ сходятся в&nbsp;открытой дискуссии без судебных ролей. Третья нейросеть взвешивает аргументы и подскажет, когда победитель определился. Вы наблюдаете и принимаете финальное решение.</p>
-                    <ul class="folder__tags">
-                        <li>2 модели + арбитр</li>
-                        <li>Свободная тема</li>
-                        <li>Вы — судья</li>
-                    </ul>
-                    <span class="folder__go">Дело в производстве</span>
-                </div>
-                <span class="stamp" data-stamp style="--rot:5deg">Скоро</span>
-            </a>
-        </div>
-
-        <!-- 5. Хаос-суд -->
-        <div class="folder--wide" data-reveal="paper" style="--i:0">
-            <a href="#" class="folder folder--soon" data-tilt aria-disabled="true" aria-label="Хаос-суд">
-                <span class="folder__back" aria-hidden="true"></span>
-                <span class="folder__tab">Режим 05</span>
-                <span class="folder__sheet" aria-hidden="true"></span>
-                <div class="folder__front">
-                    <div class="folder__col">
-                        <div class="folder__meta"><span>Хаос</span><span>события каждые 4 реплики</span></div>
-                        <h2 class="ransom" aria-hidden="true">
-                            <span class="r1" style="--r:-4deg">Х</span><span class="r3" style="--r:3deg">а</span><span class="r4" style="--r:-2deg">о</span><span class="r2" style="--r:5deg">С</span><span class="gap"></span><span class="r5" style="--r:-6deg">с</span><span class="r1" style="--r:2deg">у</span><span class="r3" style="--r:-3deg">Д</span>
-                        </h2>
-                        <p class="folder__desc">Каждые 4 реплики&nbsp;— случайное событие, которое меняет всё. Третья нейросеть следит за происходящим и определяет победителя сквозь весь этот хаос. Логика есть, предсказуемости&nbsp;— нет.</p>
-                        <ul class="folder__tags">
-                            <li>3 ИИ-модели</li>
-                            <li>События каждые 4 реплики</li>
-                            <li>Судья-арбитр</li>
-                        </ul>
-                        <span class="folder__go">Дело в производстве</span>
-                    </div>
-                    <ol class="chaos-list" id="chaosList">
-                        <li>Свидетель внезапно меняет показания</li>
-                        <li>Прокурор и Адвокат меняются ролями</li>
-                        <li>В деле обнаружены новые доказательства</li>
-                        <li>Судья временно теряет полномочия</li>
-                    </ol>
-                </div>
-                <span class="stamp" data-stamp style="--rot:-4deg">Скоро</span>
-            </a>
-        </div>
-
-    </div>
-</section>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    // Недоступные режимы: печать вздрагивает вместо перехода по «#»
-    document.querySelectorAll('.folder--soon').forEach(function (f) {
-        f.addEventListener('click', function (e) {
-            e.preventDefault();
-            f.classList.remove('is-shaking');
-            void f.offsetWidth;
-            f.classList.add('is-shaking');
-            BC.toast('Этот режим ещё в производстве. Пока открыт классический суд.', 'error', 'Дело не открыто');
-        });
-    });
-
-    // Хаос-суд: случайное событие «срабатывает» само по себе
-    var items = document.querySelectorAll('#chaosList li');
-    if (!items.length || BC.reduceMotion) return;
-    var last = -1;
-    setInterval(function () {
-        if (document.hidden) return;
-        items.forEach(function (li) { li.classList.remove('is-hot'); });
-        var n;
-        do { n = Math.floor(Math.random() * items.length); } while (n === last);
-        last = n;
-        items[n].classList.add('is-hot');
-    }, 2200);
-});
-</script>
+<div class="flow"><section style="padding-top:110px">
+    <h1>Какой будет суд?</h1>
+    <a class="first" href="/classic_court/select_model">{{ ui.img('hall') }}<span>
+        <h2 class="jud">Классический суд</h2>
+        <p>Прокурор против адвоката, без вмешательств. Судья следит за спором и сам предложит вынести вердикт.</p>
+        <b class="go" style="margin-top:20px">Играть</b></span></a>
+    <div class="soon">
+        <div>{{ ui.img('events') }}<h3>Суд с вмешательством</h3><p class="dim">После каждой реплики ваш ход: подбросьте улику или смените свидетеля. Скоро.</p></div>
+        <div>{{ ui.img('role') }}<h3>Игрок в роли</h3><p class="dim">Место прокурора свободно. Садитесь и спорьте с нейросетью сами. Скоро.</p></div>
+        <div>{{ ui.img('debate') }}<h3>Дебаты</h3><p class="dim">Две модели и любая тема. Судьи нет, решаете вы. Скоро.</p></div>
+        <div>{{ ui.img('chaos') }}<h3>Хаос-суд</h3><p class="dim">Каждые четыре реплики происходит что-нибудь непредвиденное. Скоро.</p></div>
+    </div></section>
+    {{ ui.footer() }}
+</div>
 {% endblock %}

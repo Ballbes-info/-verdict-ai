@@ -4,120 +4,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}BinaryClash{% endblock %}</title>
-    <script>
-        // Тема применяется до отрисовки, чтобы страница не мигала
-        (function () {
-            var t = null;
-            try { t = localStorage.getItem('theme'); } catch (e) {}
-            if (t !== 'light' && t !== 'dark') {
-                t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            }
-            document.documentElement.setAttribute('data-theme', t);
-        })();
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Oswald:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </head>
-<body class="{% block body_class %}{% endblock %}">
-
-<!-- Общие SVG-фильтры: «рваный» край печати и дрожащая линия ручки -->
-<svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
-    <filter id="ink-rough" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"/>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-    <filter id="pen-wobble">
-        <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="2" result="n"/>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="2"/>
-    </filter>
-</svg>
-
-<header class="topbar">
-    <div class="topbar__inner">
-        <a href="/" class="brand" id="logo">
-            <span class="brand__seal" aria-hidden="true">
-                <svg viewBox="0 0 44 44">
-                    <circle cx="22" cy="22" r="20" fill="none" stroke="currentColor" stroke-width="1.6"/>
-                    <circle cx="22" cy="22" r="15.5" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="1.4 2.2"/>
-                    <path d="M22 11v20M15 15.5h14M15 15.5l-3.4 7.2h6.8zM29 15.5l-3.4 7.2h6.8zM17.5 31h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </span>
-            <span class="brand__name">Binary<em>Clash</em></span>
-        </a>
-
-        {% if current_user %}
-        <nav class="topnav" aria-label="Основная навигация">
-            <a href="/select_mode" class="topnav__link{% if request.path.startswith('/select_mode') or request.path.startswith('/classic_court') %} is-current{% endif %}">Режимы</a>
-            <a href="/about" class="topnav__link{% if request.path == '/about' %} is-current{% endif %}">О проекте</a>
-            <a href="/contact" class="topnav__link{% if request.path == '/contact' %} is-current{% endif %}">Канцелярия</a>
-        </nav>
-        {% endif %}
-
-        <div class="topbar__tools">
-            <button class="theme-switch" id="themeToggle" type="button" aria-label="Сменить тему оформления">
-                <span class="theme-switch__opt">День</span>
-                <span class="theme-switch__opt">Ночь</span>
-                <span class="theme-switch__knob" aria-hidden="true"></span>
-            </button>
-
-            {% if current_user %}
-            <div class="who" id="profileMenu">
-                <button class="who__trigger" id="profileTrigger" type="button" aria-haspopup="true" aria-expanded="false">
-                    <span class="who__photo">
-                        {% if current_user.avatar %}
-                        <img src="{{ current_user.avatar }}" alt="">
-                        {% else %}
-                        <span>{{ current_user.user_name[0]|upper }}</span>
-                        {% endif %}
-                    </span>
-                    <span class="who__name">{{ current_user.user_name }}</span>
-                    <svg class="who__caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
-                </button>
-                <div class="who__menu" id="profileDropdown" role="menu">
-                    <div class="who__head">
-                        <span class="who__label">Участник суда</span>
-                        <span class="who__fullname">{{ current_user.user_name }}</span>
-                        <span class="who__mail">{{ current_user.email }}</span>
-                    </div>
-                    <a href="/profile" role="menuitem"><span class="who__num">01</span>Удостоверение</a>
-                    <a href="/select_mode" role="menuitem"><span class="who__num">02</span>Реестр режимов</a>
-                    <a href="/logout" role="menuitem" class="who__logout"><span class="who__num">03</span>Покинуть зал</a>
-                </div>
-            </div>
-            {% endif %}
-        </div>
-    </div>
+<body>
+{% set path = request.path %}
+<header class="top">
+    <a class="logo" id="logo" href="/">BinaryClash</a>
+    {% if current_user %}
+    <a href="/select_mode"{% if path.startswith(('/select_mode', '/classic_court')) %} aria-current="page"{% endif %}>Играть</a>
+    <a class="extra" href="/about"{% if path == '/about' %} aria-current="page"{% endif %}>О проекте</a>
+    <a class="extra" href="/contact"{% if path == '/contact' %} aria-current="page"{% endif %}>Контакты</a>
+    <a class="who" href="/profile"{% if path == '/profile' %} aria-current="page"{% endif %}>
+        {% if current_user.avatar %}<img src="{{ current_user.avatar }}" alt="">{% endif %}{{ current_user.user_name }}</a>
+    {% else %}
+    <a class="who" href="/login"{% if path == '/login' %} aria-current="page"{% endif %}>Войти</a>
+    {% endif %}
 </header>
 
-<main class="main">
-    {% block content %}{% endblock %}
-</main>
-
-<footer class="colophon">
-    <div class="colophon__inner">
-        <nav class="colophon__links" aria-label="Служебные ссылки">
-            <a href="/about">О проекте</a>
-            <a href="https://github.com">GitHub</a>
-            <a href="/contact">Канцелярия</a>
-        </nav>
-        <p class="colophon__meta">BinaryClash &copy; 2026 · Составлено в одном экземпляре, копии не имеют силы</p>
-        <div class="colophon__sign" aria-hidden="true">
-            <span class="colophon__mp">М.П.</span>
-            <span class="colophon__line">
-                <svg class="signature" viewBox="0 0 160 48">
-                    <path pathLength="1" d="M6 34c8-2 14-18 20-24 4-4 6 2 3 10-3 9-8 18-6 19 3 1 9-14 14-16 4-1 1 9 4 9s7-8 11-8c3 0 0 7 3 7 5 0 9-12 15-12 4 0 2 8 6 8 6 0 10-6 16-6 5 0 3 5 8 5 7 0 18-6 26-5M42 40c20-4 50-6 90-4"/>
-                </svg>
-            </span>
-            <span class="colophon__role">секретарь заседания</span>
-        </div>
-    </div>
-</footer>
+<main>{% block content %}{% endblock %}</main>
 
 <audio id="doorSound" src="{{ url_for('static', filename='sfx/door.mp3') }}" preload="auto"></audio>
 <audio id="gavelClick" src="{{ url_for('static', filename='sfx/gavel-click.mp3') }}" preload="auto"></audio>
-<audio id="organSound" src="{{ url_for('static', filename='sfx/organ.mp3') }}" preload="auto"></audio>
+<audio id="organSound" src="{{ url_for('static', filename='sfx/organ.mp3') }}" preload="none"></audio>
 </body>
 </html>

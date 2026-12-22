@@ -1,10 +1,13 @@
 # API Endpoints
 
 ## GET /
-Главная страница. Возвращает welcome.html.
+Главная страница. Возвращает welcome.html. Вошедшего игрока отправляет на /select_mode.
 
-## POST /
-Вход пользователя.
+## GET /login
+Страница входа. Возвращает login.html.
+
+## POST /login
+Вход пользователя. При ошибке возвращает login.html с сообщением.
 Параметры: email, password
 
 ## GET /register

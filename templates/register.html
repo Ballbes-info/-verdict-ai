@@ -1,234 +1,48 @@
 {% extends "base.html" %}
-{% import '_macros.html' as ui %}
-
-{% block title %}Регистрация — BinaryClash{% endblock %}
-
+{% import '_macros.html' as ui with context %}
+{% block title %}Регистрация: BinaryClash{% endblock %}
 {% block content %}
 {% if step == 1 %}
 <div class="toast-container">
-    {% if error %}{{ ui.toast(error, 'Ошибка') }}{% endif %}
-    {% if email_in %}{{ ui.toast('Этот email уже зарегистрирован. Войдите или восстановите пароль.', 'Почта занята') }}{% endif %}
-    {% if passw_error %}{{ ui.toast('Пароли не совпадают или короче 6 символов.', 'Проверьте пароль') }}{% endif %}
-    {% if mail_error %}{{ ui.toast('Не получилось отправить письмо с кодом. Попробуйте позже.', 'Письмо не ушло') }}{% endif %}
+    {% if error %}{{ ui.toast(error) }}{% endif %}
+    {% if email_in %}{{ ui.toast('Войдите или восстановите пароль.', 'Эта почта уже зарегистрирована') }}{% endif %}
+    {% if passw_error %}{{ ui.toast('Пароли не совпадают или слишком короткие.', 'Проверьте пароль') }}{% endif %}
+    {% if mail_error %}{{ ui.toast('Не получилось отправить код. Попробуйте позже.', 'Письмо не ушло') }}{% endif %}
 </div>
-
-<section class="wrap auth">
-    <div data-reveal="paper">
-        <div class="pass">
-            {{ ui.paperclip() }}
-            <div class="pass__inner">
-                <div class="pass__top">
-                    <div>
-                        <span class="kicker">Форма № 2-Р <i>/</i> лист 1 из 2</span>
-                        <h1 class="pass__title">Заявление о&nbsp;допуске</h1>
-                        <p class="pass__desc">Укажите почту и&nbsp;пароль&nbsp;— пришлём шестизначный код.</p>
-                    </div>
-                    <div class="barcode" data-barcode="register-form"></div>
-                </div>
-
-                <form method="post" class="pass__form" id="registerForm">
-                    <div class="field">
-                        <label class="field__label" for="regEmail">Электронная почта <span class="req">*</span></label>
-                        <div class="field__control">
-                            <input class="input" type="email" name="email" id="regEmail" placeholder="name@mail.ru" autocomplete="email" required>
-                        </div>
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="regPass">Придумайте пароль <span class="req">*</span></label>
-                        <div class="field__control">
-                            <input class="input" type="password" name="pass" id="regPass" placeholder="не короче 7 символов" autocomplete="new-password" required>
-                        </div>
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="regPass2">Повторите пароль <span class="req">*</span></label>
-                        <div class="field__control">
-                            <input class="input" type="password" name="repid_pass" id="regPass2" placeholder="ещё раз" autocomplete="new-password" required>
-                        </div>
-                    </div>
-                    <button class="btn btn--block" name="action" value="first_step" type="submit">Продолжить {{ ui.arrow() }}</button>
-                </form>
-
-                <div class="pass__alt">
-                    <div class="or">или</div>
-                    <a href="/auth/google" class="btn btn--ghost btn--block btn-google">{{ ui.google_g() }} Через Google</a>
-                </div>
-
-                <p class="pass__foot">Пропуск уже есть? <a class="link" href="/">Войти в зал</a></p>
-            </div>
-        </div>
-    </div>
-</section>
-
+<div class="split">{{ ui.view('role') }}<div class="col mid"><div>
+    <h1>Новый аккаунт</h1>
+    <p class="dim">Пришлём на почту код из шести цифр.</p>
+    <form method="post" id="registerForm">
+        <label>Почта<input type="email" name="email" placeholder="name@mail.ru" autocomplete="email" required></label>
+        <label>Пароль<input type="password" name="pass" placeholder="не короче 7 символов" autocomplete="new-password" required></label>
+        <label>Пароль ещё раз<input type="password" name="repid_pass" autocomplete="new-password" required></label>
+        <div class="row" style="margin-top:22px"><button class="go" name="action" value="first_step" type="submit">Продолжить</button><a class="alt" href="/auth/google">Через Google</a></div>
+    </form>
+    <div class="links"><a class="quiet" href="/login">Уже есть аккаунт</a></div>
+</div></div></div>
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-barcode]').forEach(function (el) { BC.barcode(el, el.dataset.barcode); });
-    });
-
-    const form = document.getElementById('registerForm');
-    const passwordInput = form.querySelector('input[name="pass"]');
-
-    form.addEventListener('submit', function(event) {
-        const password = passwordInput.value;
-        let errorMessage = '';
-
-        if (password.length < 7) {
-            errorMessage = 'Ты че Боровко такой пароль ставить?';
-        } else if (password === 'qwerty' || password === '123456') {
-            errorMessage = 'Ты че Боровко такой пароль ставить?';
-        }
-
-        if (errorMessage) {
-            passwordInput.setCustomValidity(errorMessage);
-            passwordInput.reportValidity();
-            event.preventDefault();
-        } else {
-            passwordInput.setCustomValidity('');
-        }
-    });
-
-    passwordInput.addEventListener('input', function() {
-        passwordInput.setCustomValidity('');
-    });
+    (function () {
+        var form = document.getElementById('registerForm'), pass = form.elements.pass;
+        form.addEventListener('submit', function (e) {
+            if (pass.value.length >= 7) return;
+            e.preventDefault();
+            pass.setCustomValidity('Ты че Боровко такой пароль ставить?');
+            pass.reportValidity();
+        });
+        pass.addEventListener('input', function () { pass.setCustomValidity(''); });
+    })();
 </script>
 
 {% elif step == 2 %}
-<section class="wrap auth">
-    <div data-reveal="paper">
-        <div class="pass">
-            <div class="pass__inner">
-                <div class="pass__top">
-                    <div>
-                        <span class="kicker">Форма № 2-Р <i>/</i> лист 2 из 2</span>
-                        <h1 class="pass__title">Подтверждение профиля</h1>
-                        <p class="pass__desc">Мы отправили 6-значный код {% if email %}на <b>{{ email }}</b>{% else %}на вашу почту{% endif %}. Впишите его в&nbsp;клетки&nbsp;— как индекс на конверте.</p>
-                    </div>
-                </div>
-
-                {% if code_error %}<p class="form-error">Неверный код. Попробуйте снова.</p>{% endif %}
-                {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
-
-                <form method="post" class="pass__form verification-form" id="verifyForm">
-                    {{ ui.index_cells() }}
-                    <input type="hidden" name="full_code" id="fullCode">
-                    <button class="btn btn--block" name="action" value="second_step" type="submit">Подтвердить код {{ ui.arrow() }}</button>
-                </form>
-
-                <p class="resend">
-                    Не получили код?
-                    <a href="#" class="resend-link" id="resendCode">Отправить повторно</a>
-                    <span class="timer" id="timerDisplay"></span>
-                </p>
-            </div>
-        </div>
-    </div>
-</section>
-
-<script>
-    const inputs = document.querySelectorAll('.code-input');
-    const form = document.getElementById('verifyForm');
-    const fullCodeInput = document.getElementById('fullCode');
-    const resendLink = document.getElementById('resendCode');
-    const timerDisplay = document.getElementById('timerDisplay');
-    let timerInterval = null;
-    let canResend = false;
-
-    BC.indexCells(form);
-
-    inputs.forEach((input, index) => {
-        input.addEventListener('input', (e) => {
-            e.target.value = e.target.value.replace(/\D/g, '');
-            if (e.target.value.length > 0 && index < inputs.length - 1) {
-                inputs[index + 1].focus();
-            }
-        });
-
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Backspace' && input.value.length === 0 && index > 0) {
-                inputs[index - 1].focus();
-            }
-        });
-
-        input.addEventListener('paste', (e) => {
-            e.preventDefault();
-            const pasteData = e.clipboardData.getData('text').trim();
-            if (/^\d{6}$/.test(pasteData)) {
-                inputs.forEach((inp, i) => {
-                    inp.value = pasteData[i];
-                });
-                inputs[inputs.length - 1].focus();
-            }
-        });
-    });
-
-    form.addEventListener('submit', () => {
-        let code = '';
-        inputs.forEach(inp => code += inp.value);
-        fullCodeInput.value = code;
-    });
-
-    function startTimer() {
-        canResend = false;
-        let timeLeft = 120;
-
-        resendLink.style.pointerEvents = 'none';
-        resendLink.style.opacity = '0.5';
-        timerDisplay.textContent = '(2:00)';
-        timerDisplay.style.display = 'inline-block';
-
-        if (timerInterval) clearInterval(timerInterval);
-
-        timerInterval = setInterval(() => {
-            timeLeft--;
-            const mins = Math.floor(timeLeft / 60);
-            const secs = timeLeft % 60;
-            timerDisplay.textContent = `(${mins}:${String(secs).padStart(2, '0')})`;
-
-            if (timeLeft <= 0) {
-                clearInterval(timerInterval);
-                timerInterval = null;
-                timerDisplay.textContent = '';
-                timerDisplay.style.display = 'none';
-                resendLink.style.pointerEvents = 'auto';
-                resendLink.style.opacity = '1';
-                canResend = true;
-            }
-        }, 1000);
-    }
-
-    resendLink.addEventListener('click', function(e) {
-        e.preventDefault();
-        if (!canResend) return;
-
-        resendLink.textContent = 'Отправка...';
-        resendLink.style.pointerEvents = 'none';
-        resendLink.style.opacity = '0.5';
-
-        fetch('/resend_code', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-        })
-        .then(response => response.json())
-        .then(data => {
-            resendLink.textContent = 'Отправить повторно';
-            if (data.success) {
-                startTimer();
-                showToast('Код отправлен повторно', 'success');
-            } else {
-                resendLink.style.pointerEvents = 'auto';
-                resendLink.style.opacity = '1';
-                showToast(data.error || 'Ошибка отправки', 'error');
-            }
-        })
-        .catch(() => {
-            resendLink.textContent = 'Отправить повторно';
-            resendLink.style.pointerEvents = 'auto';
-            resendLink.style.opacity = '1';
-            showToast('Ошибка отправки', 'error');
-        });
-    });
-
-    // Таймер запускается один раз при загрузке
-    startTimer();
-</script>
+<div class="split">{{ ui.view('papers') }}<div class="col mid"><div>
+    <h1>Код из письма</h1>
+    <p class="dim">Мы отправили его {% if email %}на {{ email }}{% else %}на вашу почту{% endif %}.</p>
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% elif code_error %}<p class="form-error" role="alert">Неверный код. Попробуйте ещё раз.</p>{% endif %}
+    <form method="post">
+        {{ ui.code_input() }}
+        <div class="row" style="margin-top:22px"><button class="go" name="action" value="second_step" type="submit">Подтвердить</button><button class="alt" type="button" id="resend">Прислать ещё раз</button></div>
+    </form>
+</div></div></div>
+<script>BC.resend(document.getElementById('resend'), '/resend_code');</script>
 {% endif %}
 {% endblock %}

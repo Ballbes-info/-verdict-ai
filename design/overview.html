@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BinaryClash: весь сайт</title>
+<style>
+body{margin:0;padding:28px;background:#26272b;color:#ddd;font:16px/1.4 system-ui,sans-serif}
+h2{font-size:19px;font-weight:600;margin:34px 0 14px}h2:first-child{margin-top:0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:22px;align-items:start}
+a.tall{grid-row:span 2}a{color:inherit;text-decoration:none;display:block}a:hover span{text-decoration:underline}span{display:block;margin-top:7px}
+.f{position:relative;overflow:hidden;background:#0b0c0f}iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+</style></head><body><script>
+// высота задана руками, чтобы страница работала и просто из папки, без сервера
+const D=[['До входа',[['home','Главная',2662],['login','Вход'],['register','Регистрация'],['code','Код из письма'],['reset','Сброс пароля']]],
+['Игра',[['modes','Выбор режима',1570],['models','Состав суда',1708],['version','Версия и характеры'],['case','Описание дела'],['court','Зал: прогноз'],['hearing','Зал: идёт спор'],['fail','Зал: модель не ответила'],['verdict','Вердикт']]],
+['Остальное',[['me','Профиль',1139],['about','О проекте',959],['contact','Контакты']]],
+['На телефоне',[['home','Главная',812,375],['modes','Режимы',812,375],['models','Состав суда',812,375],['hearing','Зал суда',812,375]]]];
+const fs=[];for(const [t,l] of D){const h=document.createElement('h2');h.textContent=t;const g=document.createElement('div');g.className='g';if(l[0][3])g.style.gridTemplateColumns='repeat(auto-fill,minmax(200px,250px))';
+for(const [id,n,H=900,W=1440] of l){const a=document.createElement('a');a.href='site.html#'+id;if(H>1500)a.className='tall';const f=document.createElement('div');f.className='f';const i=document.createElement('iframe');i.src='site.html?s='+id;i.width=W;i.height=H;i.tabIndex=-1;i.title=n;f.style.aspectRatio=W+'/'+H;f.append(i);const s=document.createElement('span');s.textContent=n;a.append(f,s);g.append(a);fs.push([f,i,W]);}document.body.append(h,g);}
+const fit=()=>fs.forEach(([f,i,W])=>i.style.transform='scale('+f.clientWidth/W+')');fit();addEventListener('resize',fit);
+</script></body></html>
