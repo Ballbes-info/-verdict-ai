@@ -1,0 +1,46 @@
+from conftest import PASSWORD
+
+FORM = {'action': 'first_step', 'email': 'New@Mail.ru', 'user_name': 'Костя', 'pass': '1234567', 'repid_pass': '1234567'}
+
+
+def test_register_and_reset(guest, mailbox):
+    assert 'Код из письма' in guest.post('/register', data=FORM).text
+    assert 'Неверный код' in guest.post('/register', data={'action': 'second_step', 'full_code': 'x'}).text
+    done = guest.post('/register', data={'action': 'second_step', 'full_code': mailbox[-1]})
+    assert done.location == '/select_mode'
+    guest.get('/logout')
+
+    new = {'action': 'set_new_password', 'password': 'hacked77', 'confirm_password': 'hacked77'}
+    guest.post('/reset_password', data={'action': 'request', 'email': 'new@mail.ru'})
+    # Без кода из письма чужой пароль не сменить
+    assert 'Сначала подтвердите почту' in guest.post('/reset_password', data=new).text
+    guest.post('/reset_password', data={'action': 'verify', 'full_code': mailbox[-1]})
+    assert guest.post('/reset_password', data=new).location.startswith('/login')
+    assert guest.post('/login', data={'email': 'NEW@mail.ru', 'password': 'hacked77'}).location == '/select_mode'
+
+
+def test_code_burns_after_five_mistakes(guest, mailbox):
+    guest.post('/register', data={**FORM, 'email': 'burn@mail.ru', 'user_name': ''})
+    for _ in range(5):
+        guest.post('/register', data={'action': 'second_step', 'full_code': 'x'})
+    assert guest.post('/register', data={'action': 'second_step', 'full_code': mailbox[-1]}).status_code == 200
+
+
+def test_delete_and_restore(join, guest):
+    player = join('leaver')
+    assert 'error=confirm' in player.post('/account/delete', data={'confirm': 'x'}).location
+    player.post('/account/delete', data={'confirm': PASSWORD})
+    assert player.get('/profile').location == '/'
+    assert guest.post('/login', data={'email': 'leaver@example.com', 'password': PASSWORD}).location == '/account/restore'
+    assert guest.post('/account/restore').location == '/select_mode'
+
+
+def test_admin_blocks_player(join):
+    player, boss = join('noisy'), join('ceo')
+    assert player.get('/admin').status_code == 302
+    page = boss.get('/admin?q=noisy').text
+    uid = page.split('/admin/user/')[1].split('"')[0]
+    boss.post(f'/admin/user/{uid}', data={'action': 'block', 'days': '7', 'reason': 'Спам'})
+    assert player.get('/profile').location == '/blocked'
+    boss.post(f'/admin/user/{uid}', data={'action': 'unblock'})
+    assert player.get('/profile').status_code == 200

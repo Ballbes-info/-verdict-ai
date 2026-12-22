@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{# Запись готового процесса без входа: демо с главной и дело по ссылке #}
+{% block title %}{{ case.topic }}: BinaryClash{% endblock %}
+{% block description %}Послушайте спор нейросетей и угадайте вердикт.{% endblock %}
+{% block content %}
+<div class="split court">
+    <div class="view" id="stage" aria-hidden="true">
+        {% for v in [hall, 'prosecutor', 'advocate', 'judge'] %}<img data-view="{{ v }}"{% if loop.first %} class="on"{% endif %} src="{{ url_for('static', filename='img/' ~ v ~ '.webp') }}" alt="">{% endfor %}
+    </div>
+    <div class="col">
+        <details class="case">
+            <summary>{{ case.topic }}</summary>
+            <p>{{ case.case_text }}</p>
+            <dl><dt class="pro">{{ case.names.prosecutor }}</dt><dd>{{ case.models.prosecutor }}</dd><dt class="adv">{{ case.names.advocate }}</dt><dd>{{ case.models.advocate }}</dd><dt class="jud">Судья</dt><dd>{{ case.models.judge }}</dd></dl>
+        </details>
+        <div class="log" id="log" tabindex="0" aria-label="Ход суда"></div>
+        <div id="panels">
+            <div id="betPanel">
+                <p class="ask">{{ 'Это запись настоящего суда: спорили и судили нейросети.' if demo else 'Вам прислали запись суда.' }} Кто, по-вашему, выиграет?</p>
+                <div class="acts"><button type="button" data-bet="prosecutor">{{ case.names.prosecutor }}</button><button type="button" data-bet="advocate">{{ case.names.advocate }}</button></div>
+            </div>
+            <div id="runPanel" hidden><div class="acts"><button type="button" id="allBtn">Показать всё сразу</button></div></div>
+            <div id="donePanel" hidden>
+                <p class="ask" id="doneText" role="status"></p>
+                <div class="acts"><a class="go" href="{{ '/select_mode' if current_user else '/register' }}">Начать своё дело</a><a class="alt" href="{{ request.path }}">Послушать ещё раз</a></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var data = {{ case|tojson }};
+    var HALL = '{{ hall }}';
+    var LABELS = { verdict: 'Вердикт', player: 'Игрок', chaos: 'Событие' };
+    var hurry = false;
+    function $(id) { return document.getElementById(id); }
+    var log = $('log');
+    function show(panel) { ['bet', 'run', 'done'].forEach(function (p) { $(p + 'Panel').hidden = p !== panel; }); }
+    function look(view) {
+        document.querySelectorAll('#stage img').forEach(function (i) { i.classList.toggle('on', i.dataset.view === view); });
+    }
+    // Лента сама едет за текстом, пока зритель не отлистал её вверх
+    var stick = true, lastTop = 0;
+    log.addEventListener('scroll', function () {
+        stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || (stick && log.scrollTop >= lastTop);
+        lastTop = log.scrollTop;
+    });
+    var sizes = new ResizeObserver(function () { if (stick) log.scrollTop = log.scrollHeight; });
+    sizes.observe(log);
+
+    function line(m) {
+        var row = document.createElement('p'), who = document.createElement('b'), text = document.createElement('span');
+        row.className = m.role + (m.kind === 'verdict' ? ' verdict' : '');
+        who.textContent = (LABELS[m.kind] || LABELS[m.role] || data.names[m.role]) + '. ';
+        row.append(who, text);
+        log.appendChild(row);
+        sizes.observe(row);
+        return text;
+    }
+    function finish(bet) {
+        var first = data.winner === 'prosecutor', result;
+        if (data.mode === 'debate') result = first ? 'Победила сторона «за».' : 'Победила сторона «против».';
+        else result = first ? 'Виновен. Выиграл прокурор.' : 'Невиновен. Выиграл адвокат.';
+        $('doneText').textContent = result + ' ' + (bet === data.winner ? 'Вы угадали.' : 'Вы ставили на другого.');
+        look(data.winner);
+        show('done');
+    }
+    function play(bet) {
+        show('run');
+        data.messages.reduce(function (chain, m) {
+            return chain.then(function () {
+                look(data.names[m.role] ? m.role : HALL);
+                if (m.kind === 'verdict') BC.play('gavelClick', 0.4);
+                var text = line(m);
+                if (hurry) { text.textContent = m.text; return; }
+                return BC.type(text, m.text, 14).then(function () {
+                    return hurry ? 0 : new Promise(function (r) { setTimeout(r, 700); });
+                });
+            });
+        }, Promise.resolve()).then(function () { finish(bet); });
+    }
+    document.querySelectorAll('[data-bet]').forEach(function (b) {
+        b.addEventListener('click', function () { play(b.dataset.bet); });
+    });
+    $('allBtn').addEventListener('click', function () { hurry = true; BC.skip(); });
+    $('stage').addEventListener('click', BC.skip);
+    log.addEventListener('click', BC.skip);
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        var btn = Array.from(document.querySelectorAll('#panels .acts button')).filter(function (b) { return b.offsetParent; })[e.key - 1];
+        if (btn) btn.click();
+    });
+});
+</script>
+{% endblock %}

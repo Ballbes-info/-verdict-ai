@@ -1,9 +1,10 @@
 """Страницы вокруг суда: настройки, сценарии, рейтинг, экспорт, удаление аккаунта, админка."""
 import json
+import secrets
 from datetime import datetime, timedelta
 from urllib.parse import quote
 
-from flask import Blueprint, Response, g, redirect, render_template, request, session
+from flask import Blueprint, Response, abort, g, redirect, render_template, request, session, url_for
 from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import check_password_hash
 
@@ -286,6 +287,66 @@ def export(process_id):
     return Response('\ufeff' + '\r\n'.join(lines), mimetype='text/plain', headers={
         'Content-Disposition': f"attachment; filename=verdict-{process_id}.txt; "
                                f"filename*=UTF-8''{quote(p.topic[:60])}.txt"})
+
+
+# ---------- Запись суда без входа ----------
+
+HALLS = {'debate': 'debate', 'chaos': 'chaos'}
+
+
+@pages.route('/demo')
+def demo():
+    with open('demo.json', encoding='utf-8') as f:
+        return render_template('replay.html', case=json.load(f), hall='hall', demo=True)
+
+
+@pages.route('/privacy')
+def privacy():
+    return render_template('privacy.html')
+
+
+@pages.route('/classic_court/process/<int:process_id>/share', methods=['POST'])
+@login_required
+def share(process_id):
+    """Открывает законченное дело по ссылке (on=1) или закрывает его."""
+    ses = db_session.create_session()
+    try:
+        p = ses.query(CourtProcess).filter(CourtProcess.id == process_id,
+                                           CourtProcess.user_id == g.user.id).first()
+        if not p or not p.winner:
+            return {'error': 'Поделиться можно только законченным делом'}, 404
+        if request.form.get('on') != '1':
+            p.share_key = None
+        elif not p.share_key:
+            p.share_key = secrets.token_urlsafe(12)
+        ses.commit()
+        return {'url': url_for('pages.shared', key=p.share_key, _external=True) if p.share_key else None}
+    finally:
+        ses.close()
+
+
+@pages.route('/v/<key>')
+def shared(key):
+    ses = db_session.create_session()
+    try:
+        row = ses.query(CourtProcess, User).join(User, User.id == CourtProcess.user_id).filter(
+            CourtProcess.share_key == key).first()
+        # Дела заблокированных и удалённых игроков по ссылке не открываются
+        if not row or row[1].deleted_at or is_blocked(row[1]):
+            abort(404)
+        p = row[0]
+        models = {m['id']: m['name'] for m in ALL_COURT_MODELS}
+        case = {
+            'topic': p.topic, 'mode': p.mode, 'case_text': p.case_text, 'winner': p.winner,
+            'names': court_game.names(p),
+            'models': {role: 'Игрок' if role == p.player_role
+                       else models.get(getattr(p, f'{role}_model'), 'Модель снята')
+                       for role in court_game.ROLE_NAMES},
+            'messages': [{'role': m.role, 'kind': m.kind, 'text': m.text} for m in p.messages],
+        }
+    finally:
+        ses.close()
+    return render_template('replay.html', case=case, hall=HALLS.get(case['mode'], 'hall'), demo=False)
 
 
 # ---------- Админка ----------

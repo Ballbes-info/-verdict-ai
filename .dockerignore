@@ -1,0 +1,13 @@
+.git
+.env
+*.db
+*.db.backup
+__pycache__
+.claude
+.idea
+TestModels
+tests
+design
+venv
+.venv
+56.py

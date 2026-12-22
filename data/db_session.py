@@ -17,14 +17,18 @@ def global_init(db_file):
         raise Exception("Необходимо указать файл базы данных.")
 
     conn_str = f'sqlite:///{db_file.strip()}?check_same_thread=False'
-    print(f"Подключение к базе данных по адресу {conn_str}")
 
-    engine = sa.create_engine(conn_str, echo=False)
+    engine = sa.create_engine(conn_str, echo=False, connect_args={'timeout': 20})
     __factory = orm.sessionmaker(bind=engine)
 
     from . import __all_models
 
-    SqlAlchemyBase.metadata.create_all(engine)
+    try:
+        SqlAlchemyBase.metadata.create_all(engine)
+    except sa.exc.OperationalError as e:
+        if 'already exists' not in str(e):
+            raise
+        SqlAlchemyBase.metadata.create_all(engine)
     _add_missing_columns(engine)
 
 
@@ -32,14 +36,19 @@ def _add_missing_columns(engine):
     """create_all не трогает существующие таблицы, поэтому новые колонки добавляем сами.
     Только добавление: данные старых баз не меняются."""
     inspector = sa.inspect(engine)
-    with engine.begin() as connection:
-        for table in SqlAlchemyBase.metadata.sorted_tables:
-            existing = {column['name'] for column in inspector.get_columns(table.name)}
-            for column in table.columns:
-                if column.name not in existing:
-                    kind = column.type.compile(engine.dialect)
-                    connection.execute(sa.text(
-                        f'ALTER TABLE {table.name} ADD COLUMN {column.name} {kind}'))
+    for table in SqlAlchemyBase.metadata.sorted_tables:
+        existing = {column['name'] for column in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in existing:
+                continue
+            kind = column.type.compile(engine.dialect)
+            try:
+                with engine.begin() as connection:
+                    connection.execute(sa.text(f'ALTER TABLE {table.name} ADD COLUMN {column.name} {kind}'))
+            except sa.exc.OperationalError as e:
+                # Две копии сайта запустились разом, и вторая успела раньше
+                if 'duplicate column' not in str(e):
+                    raise
 
 
 def create_session() -> Session:

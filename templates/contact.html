@@ -8,8 +8,9 @@
     <ul class="list" style="margin-top:22px">
         <li><a href="mailto:support@binaryclash.com"><span>Вопросы и ошибки</span><span>support@binaryclash.com</span></a></li>
         <li><a href="mailto:idea@binaryclash.com"><span>Идеи</span><span>idea@binaryclash.com</span></a></li>
-        <li><a href="tel:89104569461"><span>Александр Полянский</span><span>89104569461</span></a></li>
-        <li><a href="tel:89014245502"><span>Алексей Хитриков</span><span>89014245502</span></a></li>
+        {# Личные телефоны показываем только игрокам, а не всему интернету #}
+        {% if current_user %}<li><a href="tel:89104569461"><span>Александр Полянский</span><span>89104569461</span></a></li>
+        <li><a href="tel:89014245502"><span>Алексей Хитриков</span><span>89014245502</span></a></li>{% endif %}
     </ul>
 </div></div></div>
 {% endblock %}

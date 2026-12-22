@@ -1,28 +1,44 @@
-# Запуск проекта
+# Запуск на хостинге
 
-## Требования
+Для запуска у себя смотрите [README](../README.md).
 
-- Python 3.10+
-- Git
+## Что нужно от хостинга
 
-## Установка
+- Docker или Python 3.11+ на Linux.
+- **Постоянный диск.** База — это файл SQLite. На бесплатных тарифах, где диск стирается при перезапуске, пропадут все игроки.
+- HTTPS. Обычно его даёт сам хостинг.
+- Доступ к Groq, Google и другим сервисам моделей из страны, где стоит сервер.
 
-1. Клонируй репозиторий
-   git clone https://github.com/binaryclash/binaryclash.git
-   cd binaryclash
+## Docker
 
-2. Создай виртуальное окружение
-   python -m venv venv
+```
+docker build -t binaryclash .
+docker run -d --restart unless-stopped --env-file .env -v binaryclash:/data -p 8000:8000 binaryclash
+```
 
-3. Активируй окружение
-   - Windows: venv\Scripts\activate
-   - Mac/Linux: source venv/bin/activate
+Без Docker, из папки проекта:
 
-4. Установи зависимости
-   pip install flask sqlalchemy werkzeug requests
+```
+DB_PATH=/путь/к/blogs.db BEHIND_PROXY=1 gunicorn --workers 1 --threads 16 --timeout 180 --bind 0.0.0.0:8000 main:app
+```
 
-5. Запусти приложение
-   python app/main.py
+Процесс должен быть один (`--workers 1`): счётчики попыток входа живут в его памяти.
 
-6. Открой в браузере
-   http://127.0.0.1:5000
+`BEHIND_PROXY=1` включайте, только если перед сайтом стоит прокси с HTTPS: сайт начнёт верить заголовкам с адресом игрока и отдавать cookie только по HTTPS. Для проверки на своём компьютере по http задайте `BEHIND_PROXY=0`, иначе войти не получится.
+
+## Перед открытием
+
+1. Задайте на хостинге все переменные из [.env.example](../.env.example), обязательно `SECRET_KEY` и `CEO_EMAIL`.
+2. В Google Cloud Console добавьте адрес возврата `https://ваш-домен/auth/google/callback`.
+3. Направьте проверку хостинга на `/healthz`: сайт отвечает `{"status": "ok"}`, если база доступна.
+4. Зарегистрируйтесь по почте и через Google, сыграйте быструю игру и откройте ссылку на дело в режиме инкогнито.
+
+## Копия базы
+
+Раз в день, сайт останавливать не нужно:
+
+```
+python -c "import sqlite3; sqlite3.connect('/data/blogs.db').backup(sqlite3.connect('/data/copy.db'))"
+```
+
+Скачивайте копию в другое место: на том же диске она пропадёт вместе с базой.

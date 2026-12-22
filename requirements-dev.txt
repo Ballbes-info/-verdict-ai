@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest>=8
+
+# Только для скриптов в TestModels
+groq
+openai
+gigachat
+google-generativeai

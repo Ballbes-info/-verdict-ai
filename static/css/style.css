@@ -222,3 +222,9 @@ fieldset { border:0; min-width:0; }
 [data-theme=light] .days i { background:linear-gradient(#8d6b45,#8d6b45) 50%/2px 100% no-repeat,linear-gradient(#8d6b45,#8d6b45) 0 56%/100% 2px no-repeat,radial-gradient(circle at 50% 70%,color-mix(in srgb,#ffc45e var(--lit),#c5cfd8),color-mix(in srgb,#e08a2e var(--lit),#a3b1be)); border-color:#8d6b45; }
 [data-theme=light] .medals li:not(.got) img { filter:grayscale(.9) brightness(1.1) opacity(.45); }
 [data-theme=light] .modal { background:rgba(60,48,30,.6); }
+
+/* Быстрая игра, правила */
+.quick { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; margin:18px 0 40px; } .quick p { color:var(--dim); margin:0; }
+.plain { padding-left:1.1em; } .plain li { margin:0 0 8px; } .plain li::marker { color:var(--lamp); }
+#shareBox { margin-bottom:12px; }
+#shareBtn { padding-left:10px!important; } #shareBtn::before { display:none; }

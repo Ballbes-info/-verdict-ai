@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import '_macros.html' as ui with context %}
+{% block title %}{{ title }}: BinaryClash{% endblock %}
+{% block content %}
+<div class="split">{{ ui.view('gavel') }}<div class="col mid"><div>
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <div class="row" style="margin-top:22px"><a class="go" href="/">На главную</a></div>
+</div></div></div>
+{% endblock %}

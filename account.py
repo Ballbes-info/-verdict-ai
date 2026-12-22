@@ -184,6 +184,7 @@ def enter(user):
         session['restore_id'] = user.id
         return redirect('/account/restore')
     session['user_id'] = user.id
+    session.permanent = True
     return redirect('/select_mode')
 
 

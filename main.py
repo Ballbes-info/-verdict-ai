@@ -17,9 +17,10 @@ from court_config import ALL_COURT_MODELS, COURT_MODELS, PROMPT_VERSIONS
 from moderation import check_topic
 from data.court_process import CourtProcess, CourtMessage
 from ai_client import ModelError
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 import court_game
+import guard
 from account import (ACHIEVEMENTS, POINTS_PER_WIN, PREMIUM_MODES, award, complain, daily_left, enter, is_blocked, is_ceo,
                      is_premium, load_user, login_required, purge_deleted, rank_of, settings_of, stats_of)
 from data.community import Achievement, Sanction, Scenario
@@ -35,6 +36,8 @@ app.secret_key = os.getenv('SECRET_KEY') or secrets.token_hex(32)
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 # Чужой сайт не сможет отправить форму от имени вошедшего игрока
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 3600
 app.register_blueprint(pages)
 
 oauth = OAuth(app)
@@ -46,7 +49,8 @@ google = oauth.register(
     client_kwargs={'scope': 'openid email profile'},
 )
 
-db_session.global_init('db/blogs.db')
+# На хостинге база лежит на отдельном диске: DB_PATH=/data/blogs.db
+db_session.global_init(os.getenv('DB_PATH') or 'db/blogs.db')
 purge_deleted()
 
 
@@ -63,6 +67,24 @@ def check_user():
 
 
 app.after_request(translate_response)
+guard.init(app)
+
+
+@app.route('/healthz')
+def healthz():
+    """Для хостинга: сайт жив и база отвечает."""
+    ses = db_session.create_session()
+    try:
+        ses.execute(text('SELECT 1'))
+    finally:
+        ses.close()
+    return {'status': 'ok'}
+
+
+@app.route('/robots.txt')
+def robots():
+    return app.response_class('User-agent: *\nDisallow: /v/\nDisallow: /classic_court/\nDisallow: /admin\n',
+                              mimetype='text/plain')
 
 
 def process_avatar(file_storage):
@@ -479,17 +501,15 @@ def set_avatar_from_library():
 @app.route("/court")
 @login_required
 def court():
-    return render_template('court.html')
+    return redirect('/select_mode')
 
 
 @app.route("/about")
-@login_required
 def about():
     return render_template("about.html")
 
 
 @app.route("/contact")
-@login_required
 def contact():
     return render_template("contact.html")
 
@@ -498,6 +518,31 @@ def contact():
 @login_required
 def select_mode():
     return render_template('modes.html', premium_modes=PREMIUM_MODES, status=request.args.get('status'))
+
+
+# Быстрая игра: стороны на разных моделях, чтобы не упереться в один лимит
+QUICK_MODELS = {'prosecutor': 'groq/qwen/qwen3.8-27b', 'advocate': 'groq/openai/gpt-oss-20b',
+                'judge': 'groq/openai/gpt-oss-120b'}
+
+
+@app.route('/quick', methods=['POST'])
+@login_required
+def quick_game():
+    """Одна кнопка вместо четырёх экранов: случайное готовое дело и проверенные модели."""
+    with open('topics.json', encoding='utf-8') as f:
+        case = random.choice(json.load(f)['COMPACT'])
+    ses = db_session.create_session()
+    try:
+        if not daily_left(ses, g.user):
+            return redirect('/select_mode?status=limit')
+        process = CourtProcess(
+            user_id=g.user.id, mode='classic', topic=case['topic'], case_text=case['description'],
+            prompt_version='COMPACT', **{f'{role}_model': model for role, model in QUICK_MODELS.items()})
+        ses.add(process)
+        ses.commit()
+        return redirect(f'/classic_court/process/{process.id}')
+    finally:
+        ses.close()
 
 
 MODEL_NAMES = {m['id']: m['name'] for m in ALL_COURT_MODELS}

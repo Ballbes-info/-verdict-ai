@@ -63,7 +63,8 @@
             <!-- Итог -->
             <div id="donePanel" hidden>
                 <p class="ask" id="doneText"></p>
-                <div class="acts"><a class="go" href="/classic_court/select_model?mode={{ process.mode }}">Новое дело</a><a class="alt" href="/profile">Мои дела</a><a class="alt" href="/classic_court/process/{{ process.id }}/export">Скачать стенограмму</a></div>
+                <div id="shareBox" hidden><label>Ссылка на запись суда<input id="shareUrl" readonly></label><button class="quiet" type="button" id="unshareBtn">Закрыть доступ</button></div>
+                <div class="acts"><a class="go" href="/classic_court/select_model?mode={{ process.mode }}">Новое дело</a><button class="alt" type="button" id="shareBtn">Поделиться</button><a class="alt" href="/profile">Мои дела</a><a class="alt" href="/classic_court/process/{{ process.id }}/export">Скачать стенограмму</a></div>
             </div>
         </div>
     </div>
@@ -311,6 +312,21 @@ document.addEventListener('DOMContentLoaded', function () {
             state = s;
             send(retryAction);
         }).catch(function (e) { BC.toast(e.message || 'Нет связи с сервером'); });
+    });
+
+    // Ссылка на законченное дело: сервер выдаёт её один раз, повторное нажатие покажет ту же
+    $('shareBtn').addEventListener('click', function () {
+        post('/share', { on: 1 }).then(function (s) {
+            $('shareUrl').value = s.url;
+            $('shareBox').hidden = false;
+            $('shareUrl').select();
+            if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, url: s.url }).catch(function () {});
+            if (navigator.clipboard) return navigator.clipboard.writeText(s.url).then(function () { BC.toast('Отправьте её другу: он услышит весь спор.', 'success', 'Ссылка скопирована'); }, function () {});
+        }).catch(function (e) { BC.toast(e.message || 'Нет связи с сервером'); });
+    });
+    $('unshareBtn').addEventListener('click', function () {
+        post('/share', { on: 0 }).then(function () { $('shareBox').hidden = true; BC.toast('По старой ссылке дело больше не откроется.', 'success', 'Доступ закрыт'); })
+            .catch(function (e) { BC.toast(e.message || 'Нет связи с сервером'); });
     });
 
     // Клик по залу или тексту показывает реплику сразу, цифры нажимают кнопки

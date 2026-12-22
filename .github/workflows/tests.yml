@@ -1,0 +1,22 @@
+name: Тесты
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: pytest -q
+      # Тот же запуск, что и на хостинге
+      - run: |
+          gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8000 --daemon main:app
+          sleep 4
+          curl --fail http://127.0.0.1:8000/healthz
+        env:
+          DB_PATH: /tmp/site.db

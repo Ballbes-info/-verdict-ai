@@ -29,6 +29,7 @@
 | prosecutor_personality, advocate_personality, judge_personality | STRING | Характеры участников |
 | prediction | STRING | Прогноз игрока: prosecutor / advocate / NULL |
 | winner | STRING | Победитель; NULL — процесс не завершён |
+| share_key | STRING | Ключ ссылки /v/{key}; NULL — дело по ссылке не открыто |
 | created_at | DATETIME | Дата создания |
 
 ## Таблица process_messages_table

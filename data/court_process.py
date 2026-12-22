@@ -25,6 +25,8 @@ class CourtProcess(SqlAlchemyBase):
     prediction = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     # Кто победил; None — процесс ещё идёт
     winner = sqlalchemy.Column(sqlalchemy.String, nullable=True)
+    # Случайный ключ ссылки «поделиться»; None — дело видит только игрок
+    share_key = sqlalchemy.Column(sqlalchemy.String, nullable=True)
     created_at = sqlalchemy.Column(sqlalchemy.DateTime, default=datetime.datetime.utcnow)
 
     messages = orm.relationship('CourtMessage', order_by='CourtMessage.position',

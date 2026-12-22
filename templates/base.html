@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}BinaryClash{% endblock %}</title>
+    <meta name="description" content="{{ self.description() }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="BinaryClash">
+    <meta property="og:title" content="{{ self.title() }}">
+    <meta property="og:description" content="{% block description %}Суд, где спорят нейросети: одна обвиняет, другая защищает, третья судит. Угадайте, кто выиграет.{% endblock %}">
+    <meta property="og:image" content="{{ url_for('static', filename='icons/share.jpg', _external=True) }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="{{ '#f2e9da' if prefs.theme == 'light' else '#0b0c10' }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/icon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='icons/site.webmanifest') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap">
@@ -24,6 +35,8 @@
     <a class="who" href="/profile"{% if path == '/profile' %} aria-current="page"{% endif %}>
         {% if current_user.avatar %}<img src="{{ current_user.avatar }}" alt="">{% endif %}{{ current_user.user_name }}</a>
     {% else %}
+    <a href="/demo"{% if path == '/demo' %} aria-current="page"{% endif %}>Послушать суд</a>
+    <a class="extra" href="/about"{% if path == '/about' %} aria-current="page"{% endif %}>О проекте</a>
     <a class="who" href="/login"{% if path == '/login' %} aria-current="page"{% endif %}>Войти</a>
     {% endif %}
 </header>
