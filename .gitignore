@@ -39,3 +39,5 @@ Thumbs.db
 # Project specific
 ais.py
 check_models_local.py
+# Базы с данными игроков в репозиторий не попадают
+*.db.backup

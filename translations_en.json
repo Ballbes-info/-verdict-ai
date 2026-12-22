@@ -611,5 +611,8 @@
  "Ссылка скопирована": "Link copied",
  "По старой ссылке дело больше не откроется.": "The old link no longer opens the case.",
  "Доступ закрыт": "Access closed",
- "Поделиться можно только законченным делом": "Only a finished case can be shared"
+ "Поделиться можно только законченным делом": "Only a finished case can be shared",
+ "Фильтр сейчас не отвечает. Попробуйте чуть позже.": "The filter is not responding right now. Try again a little later.",
+ "Предыдущий ход ещё не закончился": "The previous move is not finished yet",
+ "Слишком длинно: не больше # символов на всё дело.": "Too long: no more than # characters for the whole case."
 }

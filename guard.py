@@ -3,6 +3,7 @@ import os
 import threading
 import time
 from collections import defaultdict, deque
+from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 from flask import g, render_template, request
@@ -11,9 +12,11 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 # адрес: (сколько запросов, за сколько секунд). Считается по игроку, а у гостя по IP
 LIMITS = {
-    'login': (10, 300),
-    'register': (15, 600),
-    'reset_password': (15, 600),
+    # Целый класс может сидеть за одним IP, поэтому тут с запасом. Подбор одного пароля ловит login()
+    'login': (60, 300),
+    'register': (90, 600),
+    'reset_password': (60, 600),
+    'quick_game': (20, 60),
     'process_step': (60, 60),
     'speak': (20, 60),
     'intervene': (20, 60),
@@ -46,7 +49,7 @@ def too_often(key, limit, period):
     now = time.monotonic()
     with _lock:
         if len(_hits) > 10000:
-            for old in [k for k, times in _hits.items() if not times or now - times[-1] > 600]:
+            for old in [k for k, times in _hits.items() if not times or now - times[-1] > 86400]:
                 del _hits[old]
         times = _hits[key]
         while times and now - times[0] > period:
@@ -55,6 +58,25 @@ def too_often(key, limit, period):
             return True
         times.append(now)
         return False
+
+
+_busy = set()
+
+
+@contextmanager
+def only_one(key):
+    """Одно дело за раз. Отдаёт False, если такое же уже выполняется: иначе десяток
+    одновременных запросов вызвал бы модель десять раз и съел общий лимит."""
+    with _lock:
+        free = key not in _busy
+        if free:
+            _busy.add(key)
+    try:
+        yield free
+    finally:
+        if free:
+            with _lock:
+                _busy.discard(key)
 
 
 def wants_json():

@@ -2,6 +2,7 @@ from flask import Flask, g, render_template, request, session, redirect, url_for
 from data.user import User
 import json
 import random
+import re
 from data import db_session
 from werkzeug.security import generate_password_hash, check_password_hash
 import secrets
@@ -87,8 +88,15 @@ def robots():
                               mimetype='text/plain')
 
 
+MAX_PIXELS = 40_000_000
+
+
 def process_avatar(file_storage):
-    img = Image.open(file_storage.stream)
+    # Только обычные форматы: в редких чаще находят дыры
+    img = Image.open(file_storage.stream, formats=('JPEG', 'PNG', 'WEBP', 'GIF'))
+    # Размер проверяем до распаковки: файл в килобайты может занять гигабайт памяти
+    if img.width * img.height > MAX_PIXELS:
+        raise ValueError('слишком большая картинка')
     img = img.convert('RGB')
 
     width, height = img.size
@@ -132,6 +140,10 @@ def login():
 
     purge_deleted()
     email = request.form.get('email', '').strip()
+    # Подбор пароля: с одного адреса и к одному аккаунту с разных адресов
+    if guard.too_often(('try', request.remote_addr, email.lower()[:254]), 10, 300) or guard.too_often(
+            ('try', email.lower()[:254]), 60, 3600):
+        return guard.refuse(429)
     ses = db_session.create_session()
     user = find_user(ses, email)
     ses.close()
@@ -147,6 +159,8 @@ def logout():
 
 
 MIN_PASSWORD = 7
+# Одна почта без пробелов, запятых и переносов: иначе письмо ушло бы сразу нескольким людям
+EMAIL = re.compile(r'[^\s@,;:<>()\[\]\\"]+@[^\s@,;:<>()\[\]\\"]+\.[^\s@,;:<>()\[\]\\"]+')
 
 
 def find_user(ses, email):
@@ -186,7 +200,7 @@ def register():
         ses.close()
         if user:
             return render_template('register.html', email_in=1, **form)
-        if '@' not in email:
+        if len(email) > 254 or not EMAIL.fullmatch(email):
             return render_template('register.html', error='Проверьте почту', **form)
         if name and not 3 <= len(name) <= 24:
             return render_template('register.html', error='Никнейм должен быть от 3 до 24 символов', **form)
@@ -323,7 +337,8 @@ def auth_google():
 def auth_google_callback():
     token = google.authorize_access_token()
     user_info = token.get('userinfo')
-    if not user_info:
+    # Неподтверждённую почту мог вписать кто угодно, в том числе почту администратора
+    if not user_info or not user_info.get('email_verified'):
         return redirect('/')
 
     purge_deleted()
@@ -568,10 +583,11 @@ def chosen_role(court_data):
 
 def models_ready(court_data):
     models = [court_data.get(role) for role in ROLES]
+    allowed = {m['id'] for m in COURT_MODELS}   # без отключённых: среди них платные
     if current_mode() == 'player':
         role = chosen_role(court_data)
-        return bool(role) and all(court_data.get(r) in MODEL_NAMES for r in ROLES if r != role)
-    return all(model in MODEL_NAMES for model in models)
+        return bool(role) and all(court_data.get(r) in allowed for r in ROLES if r != role)
+    return all(model in allowed for model in models)
 
 
 def load_personalities():
@@ -644,6 +660,11 @@ def select_topic():
     mode = current_mode()
 
     if request.method == "POST":
+        # maxlength в форме легко обойти, поэтому режем и здесь: модели платят за каждый символ
+        if sum(len(value) for _, value in request.form.items(multi=True)) > MAX_CASE:
+            return render_template('select_topic.html', mode=mode, scenarios=my_scenarios(),
+                                   prompt_version=prompt_version, form=request.form,
+                                   topic_error=f'Слишком длинно: не больше {MAX_CASE} символов на всё дело.')
         court_data['topic'] = request.form.get('topic')
         ses = db_session.create_session()
         left = daily_left(ses, g.user)
@@ -724,6 +745,9 @@ def select_topic():
         scenarios=my_scenarios(),
         scenario=find_scenario(session.pop('scenario', None)),
     )
+
+
+MAX_CASE = 6000
 
 
 def scenario_data(scenario):
@@ -865,6 +889,13 @@ def replace_model(process_id):
 @app.route('/classic_court/process/<int:process_id>/step', methods=['POST'])
 @login_required
 def process_step(process_id):
+    with guard.only_one(('step', process_id)) as free:
+        if not free:
+            return {'error': 'Предыдущий ход ещё не закончился'}, 409
+        return make_step(process_id)
+
+
+def make_step(process_id):
     """Один ход суда. action: next — следующая реплика, judge — спросить судью,
     continue / verdict — ответ игрока на предложение судьи закончить."""
     action = request.form.get('action', 'next')
@@ -999,4 +1030,7 @@ def speak(process_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Перезапуск при правках оставлен, а отладчик Flask выключен: через него выполняют код на сервере.
+    # Включить у себя: FLASK_DEBUG=1
+    app.config['TEMPLATES_AUTO_RELOAD'] = True
+    app.run(debug=os.getenv('FLASK_DEBUG') == '1', use_reloader=True)

@@ -1,5 +1,6 @@
 """Страницы вокруг суда: настройки, сценарии, рейтинг, экспорт, удаление аккаунта, админка."""
 import json
+import re
 import secrets
 from datetime import datetime, timedelta
 from urllib.parse import quote
@@ -9,14 +10,14 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import check_password_hash
 
 import court_game
-from account import (CHOICES, DEFAULT_SETTINGS, PREMIUM_DAYS, RESTORE_DAYS, award, ceo_required, complain,
+from account import (CHOICES, DEFAULT_SETTINGS, PREMIUM_DAYS, RESTORE_DAYS, award, ceo_required, complain, enter,
                      is_blocked, is_ceo, is_premium, login_required, purge_deleted, rank_of, settings_of, stats_of)
 from court_config import ALL_COURT_MODELS, COURT_MODELS
 from data import db_session
 from data.community import Appeal, Complaint, Sanction, Scenario, ScenarioVote
 from data.court_process import CourtProcess
 from data.user import User
-from moderation import check_topic
+from moderation import UNCHECKED, check_topic
 
 pages = Blueprint('pages', __name__)
 FOREVER = datetime(9999, 1, 1)
@@ -31,7 +32,9 @@ def set_lang(lang):
             save_settings({**settings_of(g.user), 'lang': lang})
     # Возвращаем на ту же страницу, но только внутри сайта
     back = request.args.get('back', '/')
-    return redirect(back if back.startswith('/') and not back.startswith(('//', '/\\')) else '/')
+    # Браузер выбрасывает табуляцию, и «/<tab>/evil.com» стал бы чужим сайтом
+    inside = re.fullmatch(r'/(?![/\\])[^\s\\\x00-\x1f]*', back)
+    return redirect(back if inside else '/')
 
 
 # ---------- Настройки ----------
@@ -52,7 +55,7 @@ def settings():
         form = request.form
         values = {key: form.get(key) if form.get(key) in options else DEFAULT_SETTINGS[key]
                   for key, options in CHOICES.items()}
-        volume = form.get('volume', '')
+        volume = form.get('volume', '')[:3]
         values['volume'] = min(100, int(volume)) if volume.isdecimal() else DEFAULT_SETTINGS['volume']
         values['autoskip'] = form.get('autoskip') == 'on'
         values['model'] = form.get('model') if form.get('model') in {m['id'] for m in COURT_MODELS} else ''
@@ -94,9 +97,7 @@ def restore_account():
         if request.method == 'POST':
             user.deleted_at = None
             ses.commit()
-            session.clear()
-            session['user_id'] = user.id
-            return redirect('/select_mode')
+            return enter(user)
         return render_template('account.html', page='restore',
                                until=user.deleted_at + timedelta(days=RESTORE_DAYS))
     finally:
@@ -213,6 +214,9 @@ def scenario_action(scenario_id, action):
             if not allowed:
                 complain(g.user.id, reason, text)
                 return redirect('/scenarios?status=rejected')
+            # Оба фильтра молчат: своё дело судить можно, а показывать всем непроверенное нельзя
+            if reason == UNCHECKED:
+                return redirect('/scenarios?status=unchecked')
             row.public = True
         ses.commit()
     finally:

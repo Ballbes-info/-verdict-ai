@@ -6,6 +6,7 @@
 <form method="post" action="/scenarios/{{ s.id }}/up"><button class="vote" aria-label="Нравится" aria-pressed="{{ 'true' if s.my_vote == 1 else 'false' }}"{% if s.mine %} disabled{% endif %}>▲</button></form><b>{{ s.score }}</b><form method="post" action="/scenarios/{{ s.id }}/down"><button class="vote" aria-label="Не нравится" aria-pressed="{{ 'true' if s.my_vote == -1 else 'false' }}"{% if s.mine %} disabled{% endif %}>▼</button></form>
 {% endmacro %}
 {% block content %}
+{% if status == 'unchecked' %}<div class="toast-container">{{ ui.toast('Фильтр сейчас не отвечает. Попробуйте чуть позже.', 'Не опубликовано') }}</div>{% endif %}
 {% if status == 'rejected' %}<div class="toast-container">{{ ui.toast('Фильтр не пропустил этот текст, он останется черновиком.', 'Не опубликовано') }}</div>{% endif %}
 <div class="flow">
     <div class="band">{{ ui.img('papers', style='object-position:50% 55%') }}</div>

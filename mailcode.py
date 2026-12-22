@@ -12,6 +12,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from data import db_session
 from data.community import MailCode
+from guard import too_often
 
 LIFETIME = timedelta(minutes=10)
 PAUSE = 120       # секунд между письмами
@@ -47,6 +48,9 @@ def seconds_left(kind, email):
 
 def send_code(kind, email):
     """Отправляет новый код. Ошибку почты пробрасывает: прежний код при этом остаётся."""
+    # Без дневного предела код можно подбирать неделями, а чужой ящик завалить письмами
+    if too_often(('mail', kind, email), 10, 86400):
+        raise RuntimeError('слишком много писем на один адрес за сутки')
     code = f'{secrets.randbelow(10 ** 6):06}'
     deliver(email, SUBJECTS[kind], f'Код подтверждения: {code}\nОн действует 10 минут.')
     ses = db_session.create_session()
@@ -67,12 +71,18 @@ def check_code(kind, email, code):
         row = _find(ses, kind, email)
         if not row or datetime.utcnow() - row.created_at > LIFETIME or row.tries >= MAX_TRIES:
             return 'expired'
+        # Попытку засчитываем до проверки и прямо в базе: иначе сотня одновременных
+        # запросов успела бы проверить сотню кодов
+        counted = ses.query(MailCode).filter(MailCode.id == row.id, MailCode.tries < MAX_TRIES).update(
+            {'tries': MailCode.tries + 1}, synchronize_session=False)
+        ses.commit()
+        if not counted:
+            return 'expired'
         if check_password_hash(row.code, code or ''):
             ses.delete(row)
             ses.commit()
             return 'ok'
-        row.tries += 1
-        ses.commit()
+        ses.refresh(row)
         return 'wrong' if row.tries < MAX_TRIES else 'expired'
     finally:
         ses.close()

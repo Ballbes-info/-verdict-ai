@@ -1,3 +1,7 @@
+import io
+
+import main
+from PIL import Image
 from conftest import PASSWORD
 
 FORM = {'action': 'first_step', 'email': 'New@Mail.ru', 'user_name': 'Костя', 'pass': '1234567', 'repid_pass': '1234567'}
@@ -44,3 +48,19 @@ def test_admin_blocks_player(join):
     assert player.get('/profile').location == '/blocked'
     boss.post(f'/admin/user/{uid}', data={'action': 'unblock'})
     assert player.get('/profile').status_code == 200
+
+
+def test_normal_photo_is_saved(join):
+    player = join('photographer')
+    photo = io.BytesIO()
+    Image.new('RGB', (300, 200), 'red').save(photo, 'PNG')
+    photo.seek(0)
+    assert player.post('/profile/avatar', data={'avatar': (photo, 'a.png')}).location.endswith('saved')
+    assert 'data:image/jpeg;base64' in player.get('/profile').text
+
+
+def test_google_login_creates_player(guest, monkeypatch):
+    info = {'sub': 'g-1', 'email': 'google@example.com', 'email_verified': True}
+    monkeypatch.setattr(main.google, 'authorize_access_token', lambda: {'userinfo': info})
+    assert guest.get('/auth/google/callback').location == '/select_mode'
+    assert guest.get('/profile').status_code == 200

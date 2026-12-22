@@ -1,0 +1,8 @@
+# GitHub сам предложит обновление, когда в библиотеке найдут дыру или выйдет новая версия
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

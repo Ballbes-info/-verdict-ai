@@ -95,6 +95,9 @@ _KINDS = {
 короткие, странные и смешные реплики разрешены, их оценит судья. Запрещай только по пунктам 1–5.""",
 }
 
+# Причина при allowed=True: ни один фильтр не ответил
+UNCHECKED = 'проверка недоступна'
+
 _client = None
 
 
@@ -124,7 +127,7 @@ _MISTRAL_LIMITS = {
 def _check_mistral(text):
     api_key = os.getenv('MISTRAL_API_KEY')
     if not api_key:
-        return True, 'проверка недоступна', text
+        return True, UNCHECKED, text
 
     try:
         response = requests.post(
@@ -137,7 +140,7 @@ def _check_mistral(text):
         scores = response.json()['results'][0]['category_scores']
     except Exception:
         # Оба фильтра недоступны — не блокируем игру из-за своей же инфраструктуры.
-        return True, 'проверка недоступна', text
+        return True, UNCHECKED, text
 
     for category, (limit, message) in _MISTRAL_LIMITS.items():
         if scores.get(category, 0) >= limit:
@@ -205,7 +208,7 @@ def check_topic(text, kind='case'):
     try:
         data = json.loads(response.text)
     except json.JSONDecodeError:
-        return True, 'неразборчивый ответ фильтра', text
+        return _check_mistral(text)
 
     if not data.get('ok'):
         return False, data.get('reason') or 'Тема недопустима', None

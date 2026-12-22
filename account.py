@@ -1,4 +1,5 @@
 """Правила аккаунта: кто вошёл, настройки, премиум, блокировки, удаление и достижения."""
+import hashlib
 import json
 import os
 from datetime import datetime, timedelta
@@ -174,6 +175,11 @@ def purge_deleted():
     ses.close()
 
 
+def session_mark(user):
+    """Отпечаток пароля в cookie: сменился пароль — старые входы на всех устройствах гаснут."""
+    return hashlib.sha256(f'{user.id}:{user.password}'.encode()).hexdigest()[:16]
+
+
 def enter(user):
     """Общий конец входа по паролю и через Google. Возвращает, куда идти дальше."""
     lang = session.get('lang')
@@ -184,6 +190,7 @@ def enter(user):
         session['restore_id'] = user.id
         return redirect('/account/restore')
     session['user_id'] = user.id
+    session['mark'] = session_mark(user)
     session.permanent = True
     return redirect('/select_mode')
 
@@ -196,7 +203,7 @@ def load_user():
         ses = db_session.create_session()
         user = ses.query(User).filter(User.id == session['user_id']).first()
         ses.close()
-        if user and not user.deleted_at:
+        if user and not user.deleted_at and session.get('mark') == session_mark(user):
             g.user = user
             if user.settings:
                 g.lang = settings_of(user)['lang']

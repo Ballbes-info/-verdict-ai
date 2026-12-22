@@ -40,7 +40,7 @@ def test_password_guessing_is_limited(guest):
 
 def test_english_has_no_russian_left(guest):
     guest.get('/lang/en')
-    for path in ('/', '/demo', '/privacy', '/login', '/register', '/about', '/nope'):
+    for path in ('/', '/demo', '/privacy', '/login', '/register', '/about', '/contact', '/nope'):
         page = re.sub(r'<script.*?</script>|<details.*?</details>|<meta[^>]*>', '', guest.get(path).text, flags=re.S)
         left = [t.strip() for t in re.findall(r'>([^<>]*[а-яё][^<>]*)<', page, re.I) if t.strip() != 'Русский']
         assert not left, (path, left)
