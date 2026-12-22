@@ -55,6 +55,13 @@ def test_daily_limit(join):
     assert player.post('/quick').location.endswith('status=limit')
 
 
+def test_admin_has_no_daily_limit(join):
+    boss = join('ceo')
+    for _ in range(18):
+        assert '/process/' in boss.post('/quick').location
+    assert 'Без ограничений' in boss.get('/profile').text
+
+
 def test_share_link(join, guest):
     player = join('sharer')
     url = player.post('/quick').location

@@ -1,6 +1,7 @@
 """Правила аккаунта: кто вошёл, настройки, премиум, блокировки, удаление и достижения."""
 import hashlib
 import json
+import math
 import os
 from datetime import datetime, timedelta
 from functools import wraps
@@ -22,6 +23,7 @@ RESTORE_DAYS = 5
 DAILY_LIMIT = {False: 15, True: 60}
 PREMIUM_MODES = {'chaos'}
 PREMIUM_DAYS = 30
+PREMIUM_MAX = 3650
 
 # Звания за очки рейтинга
 RANKS = ((0, 'Зритель'), (30, 'Присяжный'), (100, 'Заседатель'), (250, 'Судья'), (500, 'Верховный судья'))
@@ -95,6 +97,9 @@ def settings_of(user):
 
 
 def daily_left(ses, user):
+    """Сколько процессов можно начать сегодня. У администратора предела нет."""
+    if is_ceo(user):
+        return math.inf
     today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     used = ses.query(CourtProcess).filter(
         CourtProcess.user_id == user.id, CourtProcess.created_at >= today).count()

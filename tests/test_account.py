@@ -1,4 +1,5 @@
 import io
+from datetime import datetime, timedelta
 
 import main
 from PIL import Image
@@ -46,6 +47,7 @@ def test_admin_blocks_player(join):
     uid = page.split('/admin/user/')[1].split('"')[0]
     boss.post(f'/admin/user/{uid}', data={'action': 'block', 'days': '7', 'reason': 'Спам'})
     assert player.get('/profile').location == '/blocked'
+    assert 'Разблокировать' in boss.get('/admin').text
     boss.post(f'/admin/user/{uid}', data={'action': 'unblock'})
     assert player.get('/profile').status_code == 200
 
@@ -64,3 +66,17 @@ def test_google_login_creates_player(guest, monkeypatch):
     monkeypatch.setattr(main.google, 'authorize_access_token', lambda: {'userinfo': info})
     assert guest.get('/auth/google/callback').location == '/select_mode'
     assert guest.get('/profile').status_code == 200
+
+
+def test_premium_for_any_number_of_days(join):
+    player, boss = join('lucky'), join('ceo')
+    uid = boss.get('/admin?q=lucky').text.split('/admin/user/')[1].split('"')[0]
+
+    def give(days):
+        return boss.post(f'/admin/user/{uid}', data={'action': 'premium', 'days': days}).location
+    for days in (100, 3):   # второй раз срок сокращается, а не складывается
+        assert 'status=premium' in give(days)
+        until = datetime.utcnow() + timedelta(days=days)
+        assert f"Премиум до {until.strftime('%d.%m.%Y')}" in player.get('/profile').text
+    for wrong in ('0', '-5', '99999', 'abc', ''):
+        assert 'status=days' in give(wrong)

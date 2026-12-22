@@ -10,7 +10,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import check_password_hash
 
 import court_game
-from account import (CHOICES, DEFAULT_SETTINGS, PREMIUM_DAYS, RESTORE_DAYS, award, ceo_required, complain, enter,
+from account import (CHOICES, DEFAULT_SETTINGS, PREMIUM_DAYS, PREMIUM_MAX, RESTORE_DAYS, award, ceo_required, complain, enter,
                      is_blocked, is_ceo, is_premium, login_required, purge_deleted, rank_of, settings_of, stats_of)
 from court_config import ALL_COURT_MODELS, COURT_MODELS
 from data import db_session
@@ -168,7 +168,7 @@ def save_scenario():
         items = raw.get(key) if isinstance(raw.get(key), list) else []
         data[key] = [str(item).strip()[:200] for item in items[:20] if str(item).strip()]
     ses = db_session.create_session()
-    if ses.query(Scenario).filter(Scenario.user_id == g.user.id).count() >= 100:
+    if not is_ceo(g.user) and ses.query(Scenario).filter(Scenario.user_id == g.user.id).count() >= 100:
         ses.close()
         return {'error': 'У вас уже сто сценариев. Удалите лишние'}, 400
     ses.add(Scenario(user_id=g.user.id, topic=topic, data=json.dumps(data, ensure_ascii=False)))
@@ -373,11 +373,13 @@ def admin():
     counts = {'users': ses.query(User).count(), 'processes': ses.query(CourtProcess).count()}
     games = ses.query(CourtProcess, User.user_name).join(User, User.id == CourtProcess.user_id).order_by(
         CourtProcess.id.desc()).limit(20).all()
+    blocked = ses.query(User).filter(User.blocked_until > datetime.utcnow()).order_by(User.blocked_until).all()
     history = {}
     for row in ses.query(Sanction).filter(Sanction.user_id.in_([u.id for u in users])).order_by(Sanction.id.desc()):
         history.setdefault(row.user_id, []).append(row)
     ses.close()
-    return render_template('admin.html', users=users, complaints=complaints, appeals=appeals,
+    return render_template('admin.html', users=users, blocked=blocked, status=request.args.get('status'),
+                           premium_days=PREMIUM_DAYS, premium_max=PREMIUM_MAX, complaints=complaints, appeals=appeals,
                            games=games, modes=court_game.MODES, q=query,
                            counts=counts, history=history, is_blocked=is_blocked, is_premium=is_premium,
                            is_ceo=is_ceo, forever=FOREVER)
@@ -400,13 +402,18 @@ def admin_user(user_id):
         elif action == 'unblock':
             unblock(ses, user, reason)
         elif action == 'premium':
-            start = user.premium_until if is_premium(user) else datetime.utcnow()
-            user.premium_until = start + timedelta(days=PREMIUM_DAYS)
+            # Срок считается от сегодня и заменяет прежний: так его можно и продлить, и сократить
+            days = request.form.get('days', '')[:5]
+            if days.isdecimal() and 1 <= int(days) <= PREMIUM_MAX:
+                user.premium_until = datetime.utcnow() + timedelta(days=int(days))
+            else:
+                action = 'days'
         elif action == 'no_premium':
             user.premium_until = None
         ses.commit()
     ses.close()
-    return redirect(f"/admin?q={quote(request.form.get('q', ''))}#users")
+    place = f'user-{user_id}' if action != 'unblock' else 'users'
+    return redirect(f"/admin?q={quote(request.form.get('q', ''))}&status={quote(action or '')}#{place}")
 
 
 def unblock(ses, user, reason=''):

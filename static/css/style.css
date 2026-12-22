@@ -228,3 +228,4 @@ fieldset { border:0; min-width:0; }
 .plain { padding-left:1.1em; } .plain li { margin:0 0 8px; } .plain li::marker { color:var(--lamp); }
 #shareBox { margin-bottom:12px; }
 #shareBtn { padding-left:10px!important; } #shareBtn::before { display:none; }
+.premium-form { align-items:flex-end; } .premium-form label { margin:0; width:170px; } .case-card { scroll-margin-top:90px; }

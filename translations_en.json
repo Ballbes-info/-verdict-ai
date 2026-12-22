@@ -614,5 +614,17 @@
  "Поделиться можно только законченным делом": "Only a finished case can be shared",
  "Фильтр сейчас не отвечает. Попробуйте чуть позже.": "The filter is not responding right now. Try again a little later.",
  "Предыдущий ход ещё не закончился": "The previous move is not finished yet",
- "Слишком длинно: не больше # символов на всё дело.": "Too long: no more than # characters for the whole case."
+ "Слишком длинно: не больше # символов на всё дело.": "Too long: no more than # characters for the whole case.",
+ "Без ограничений": "No limit",
+ "Предупреждение отправлено.": "Warning sent.",
+ "Игрок заблокирован.": "Player blocked.",
+ "Игрок разблокирован.": "Player unblocked.",
+ "Премиум выдан.": "Premium granted.",
+ "Премиум отключён.": "Premium removed.",
+ "Укажите число дней от 1 до 3650.": "Enter a number of days from 1 to 3650.",
+ "Заблокированные": "Blocked players",
+ "Таких нет.": "None.",
+ "Изменить срок блокировки": "Change the block",
+ "Премиум, дней": "Premium, days",
+ "Выдать премиум": "Grant premium"
 }

@@ -2,7 +2,10 @@
 {% import '_macros.html' as ui with context %}
 {% block title %}Админка: BinaryClash{% endblock %}
 {% set kinds = {'warning': 'Предупреждение', 'block': 'Блокировка', 'unblock': 'Блокировка снята'} %}
+{% macro unblock(u) %}<form method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}"><button class="go" name="action" value="unblock">Разблокировать</button></form>{% endmacro %}
 {% block content %}
+{% set done = {'warning': 'Предупреждение отправлено.', 'block': 'Игрок заблокирован.', 'unblock': 'Игрок разблокирован.', 'premium': 'Премиум выдан.', 'no_premium': 'Премиум отключён.', 'days': 'Укажите число дней от 1 до 3650.'} %}
+{% if status in done %}<div class="toast-container">{{ ui.toast(done[status], 'Не получилось' if status == 'days' else 'Готово', 'error' if status == 'days' else 'success') }}</div>{% endif %}
 <div class="flow"><section style="padding-top:104px">
     <h1>Админка</h1>
     <dl class="stats"><div><dt>Игроков</dt><dd>{{ counts.users }}</dd></div><div><dt>Процессов</dt><dd>{{ counts.processes }}</dd></div></dl>
@@ -12,6 +15,13 @@
     <article class="case-card"><div><h3>{{ a.user.user_name }}</h3><p>{{ a.text }}</p><p class="dim">Заблокирован за: {{ a.user.block_reason or '' }}</p></div>
         <form class="row" method="post" action="/admin/appeal/{{ a.id }}"><button class="alt" name="action" value="accept">Разблокировать</button><button class="quiet" name="action" value="reject">Отклонить</button></form></article>
     {% else %}<p class="dim">Новых нет.</p>{% endfor %}
+
+    <h2 class="gap orn">Заблокированные</h2>
+    {% for u in blocked %}
+    <article class="case-card"><div><h3>{{ u.user_name }}</h3><p class="dim">{{ u.email }}</p>
+        <p><span class="pro">{% if u.blocked_until >= forever %}Заблокирован навсегда{% else %}Заблокирован до {{ u.blocked_until.strftime('%d.%m.%Y') }}{% endif %}</span></p><p class="dim">Заблокирован за: {{ u.block_reason or '' }}</p></div>
+        {{ unblock(u) }}</article>
+    {% else %}<p class="dim">Таких нет.</p>{% endfor %}
 
     <h2 id="complaints" class="gap orn">Жалобы от ИИ</h2>
     <p class="dim">Сюда попадают тексты, которые не пропустил фильтр.</p>
@@ -26,17 +36,19 @@
     <h2 id="users" class="gap orn">Игроки</h2>
     <form class="row"><input name="q" value="{{ q }}" placeholder="Никнейм или почта" aria-label="Поиск игрока" style="max-width:340px;margin:0"><button class="alt">Найти</button></form>
     {% for u in users %}
-    <article class="case-card"><div><h3>{{ u.user_name }}</h3><p class="dim">{{ u.email }}</p>
+    <article class="case-card" id="user-{{ u.id }}"><div><h3>{{ u.user_name }}</h3><p class="dim">{{ u.email }}</p>
         <p>{% if is_ceo(u) %}Администратор{% elif u.deleted_at %}Удаляет аккаунт{% elif is_blocked(u) %}<span class="pro">{% if u.blocked_until >= forever %}Заблокирован навсегда{% else %}Заблокирован до {{ u.blocked_until.strftime('%d.%m.%Y') }}{% endif %}</span>{% elif is_premium(u) %}<span class="jud">Премиум до {{ u.premium_until.strftime('%d.%m.%Y') }}</span>{% else %}Обычный игрок{% endif %}</p>
         {% for s in history.get(u.id, []) %}<p class="dim">{{ s.created_at.strftime('%d.%m.%Y') }}. <span>{{ kinds[s.kind] }}</span>{% if s.reason %}: {{ s.reason }}{% endif %}</p>{% endfor %}</div>
         {% if not is_ceo(u) %}
+        {% if is_blocked(u) %}{{ unblock(u) }}{% endif %}
         <form class="admin-form" method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}">
             <label>Причина<input name="reason" maxlength="300"></label>
             <label>Срок блокировки<select name="days"><option value="1">1 день</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="">Навсегда</option></select></label>
-            <div class="row"><button class="alt" name="action" value="warning">Предупредить</button>
-            {% if is_blocked(u) %}<button class="alt" name="action" value="unblock">Разблокировать</button>{% else %}<button class="alt" name="action" value="block">Заблокировать</button>{% endif %}
-            <button class="alt" name="action" value="premium">Премиум на 30 дней</button>
-            {% if is_premium(u) %}<button class="quiet" name="action" value="no_premium">Забрать премиум</button>{% endif %}</div></form>
+            <div class="row"><button class="alt" name="action" value="warning">Предупредить</button><button class="alt" name="action" value="block">{{ 'Изменить срок блокировки' if is_blocked(u) else 'Заблокировать' }}</button></div></form>
+        <form class="row premium-form" method="post" action="/admin/user/{{ u.id }}"><input type="hidden" name="q" value="{{ q }}">
+            <label>Премиум, дней<input type="number" name="days" value="{{ premium_days }}" min="1" max="{{ premium_max }}" required></label>
+            <button class="alt" name="action" value="premium">Выдать премиум</button>
+            {% if is_premium(u) %}<button class="quiet" name="action" value="no_premium" formnovalidate>Забрать премиум</button>{% endif %}</form>
         {% endif %}</article>
     {% else %}<p class="dim">Никого не нашли.</p>{% endfor %}
     </section>
